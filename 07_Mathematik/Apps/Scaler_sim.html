@@ -1,0 +1,1052 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Scaler-Vergleich</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.4.2/p5.min.js"></script>
+  <style>
+    :root {
+      --bg: #f3f4f6; --card: #ffffff; --ink: #111827; --ink2: #374151; --muted: #6b7280;
+      --line: #e5e7eb; --soft: #f9fafb;
+      --orig: #2563eb; --minmax: #ea580c; --robust: #059669; --standard: #7c3aed; --out: #dc2626;
+    }
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: var(--bg); color: var(--ink); margin: 0; padding: 10px;
+    }
+    .app {
+      max-width: 1760px; margin: 0 auto; background: var(--card); border-radius: 12px;
+      box-shadow: 0 4px 6px -1px rgba(0,0,0,.1), 0 2px 4px -1px rgba(0,0,0,.06);
+      padding: .8rem 1rem; display: flex; flex-direction: column; gap: .6rem;
+    }
+
+    /* ---------- Kopfzeile ---------- */
+    header.top { display: flex; align-items: baseline; gap: .9rem; }
+    h1 { margin: 0; font-size: 1.3rem; white-space: nowrap; }
+    .sub { margin: 0; color: #4b5563; font-size: .88rem; flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .switch { display: inline-flex; align-items: center; gap: .5rem; font-weight: 600; font-size: .88rem; color: var(--ink2); cursor: pointer; user-select: none; white-space: nowrap; align-self: center; }
+    .switch input { appearance: none; -webkit-appearance: none; width: 36px; height: 20px; border-radius: 999px; background: #d1d5db; position: relative; cursor: pointer; transition: background .2s; margin: 0; }
+    .switch input::after { content: ""; position: absolute; top: 3px; left: 3px; width: 14px; height: 14px; border-radius: 50%; background: #fff; transition: transform .2s; box-shadow: 0 1px 2px rgba(0,0,0,.2); }
+    .switch input:checked { background: var(--orig); }
+    .switch input:checked::after { transform: translateX(16px); }
+
+    /* ---------- Werkzeugleiste ---------- */
+    .toolbar { display: flex; flex-wrap: wrap; gap: .4rem .6rem; align-items: center; padding: .4rem .6rem; background: var(--soft); border: 1px solid var(--line); border-radius: 10px; }
+    .group { display: flex; align-items: center; gap: .35rem; }
+    .group-label { font-size: .68rem; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
+    .seg { display: inline-flex; border: 1px solid #d1d5db; border-radius: 7px; overflow: hidden; background: #fff; }
+    .seg button { border: 0; background: transparent; padding: .32rem .6rem; font: inherit; font-size: .82rem; cursor: pointer; color: var(--ink2); white-space: nowrap; }
+    .seg button + button { border-left: 1px solid #d1d5db; }
+    .seg button:hover:not(:disabled) { background: #f3f4f6; }
+    .seg button[aria-pressed="true"] { background: var(--orig); color: #fff; }
+    .seg button:disabled { opacity: .4; cursor: not-allowed; }
+    .btn { border: 1px solid #d1d5db; background: #fff; border-radius: 7px; padding: .32rem .6rem; font: inherit; font-size: .82rem; cursor: pointer; color: var(--ink2); white-space: nowrap; }
+    .btn:hover:not(:disabled) { background: #f3f4f6; }
+    .btn:disabled { opacity: .4; cursor: not-allowed; }
+    .btn.primary { background: var(--orig); border-color: var(--orig); color: #fff; }
+    .btn.primary:hover { background: #1d4ed8; }
+    .btn.danger { color: var(--out); }
+    .btn.small { padding: .15rem .45rem; font-size: .78rem; }
+    select { font: inherit; font-size: .82rem; padding: .28rem .4rem; border: 1px solid #d1d5db; border-radius: 7px; background: #fff; color: var(--ink2); }
+    .vsep { width: 1px; height: 22px; background: var(--line); }
+
+    /* ---------- Hauptbereich ---------- */
+    .layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(420px, 34%); gap: .9rem; align-items: start; }
+    .left { display: flex; flex-direction: column; gap: .6rem; min-width: 0; }
+    #canvas-container { border-radius: 8px; overflow: hidden; border: 1px solid var(--line); line-height: 0; min-width: 0; }
+    #canvas-container canvas { width: 100% !important; height: auto !important; display: block; }
+    .info-row { display: grid; grid-template-columns: 1fr 1.25fr 1fr; gap: .6rem; }
+    .right { display: flex; flex-direction: column; gap: .5rem; min-width: 0; }
+
+    .card { border: 1px solid var(--line); border-radius: 9px; padding: .5rem .7rem; background: #fff; display: flex; flex-direction: column; gap: .35rem; min-width: 0; }
+    .card h3 { margin: 0; font-size: .88rem; display: flex; align-items: center; gap: .45rem; white-space: nowrap; }
+    .card p { margin: 0; color: #4b5563; line-height: 1.35; font-size: .8rem; }
+    .muted { color: var(--muted) !important; }
+
+    /* Simulation */
+    .slider-row { display: grid; grid-template-columns: 1.6rem 1fr 3.2rem; align-items: center; gap: .4rem; font-size: .82rem; }
+    .slider-row b { color: var(--ink2); }
+    .slider-row span { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
+    input[type=range] { width: 100%; cursor: pointer; margin: 0; }
+    input[type=range]:disabled { cursor: not-allowed; opacity: .4; }
+
+    /* Überblick-Tabelle */
+    table.overview { width: 100%; border-collapse: collapse; font-size: .76rem; }
+    table.overview th { text-align: left; color: var(--muted); font-weight: 600; padding: .12rem .25rem; border-bottom: 1px solid var(--line); }
+    table.overview td { padding: .16rem .25rem; border-bottom: 1px solid var(--line); white-space: nowrap; }
+    table.overview tr:last-child td { border-bottom: 0; }
+    table.overview td:first-child { font-weight: 700; color: var(--c); white-space: nowrap; }
+
+    /* Streuung */
+    .stat-grid { display: grid; grid-template-columns: 1fr auto; gap: .05rem .6rem; font-size: .8rem; font-variant-numeric: tabular-nums; }
+    .stat-grid span:nth-child(odd) { color: #4b5563; }
+    .stat-grid span:nth-child(even) { font-weight: 600; text-align: right; }
+    .gauss { font-size: .82rem; overflow-x: auto; overflow-y: hidden; border-top: 1px solid var(--line); padding-top: .25rem; }
+
+    /* Auswahl-Leiste */
+    .sel-bar { display: flex; align-items: center; gap: .5rem; border: 1px solid var(--line); border-radius: 9px; padding: .35rem .7rem; font-size: .82rem; background: var(--soft); min-height: 36px; }
+    .sel-bar .sel-text { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #4b5563; }
+    .sel-bar b { color: var(--ink); font-variant-numeric: tabular-nums; }
+    .tag { display: inline-block; font-size: .7rem; font-weight: 700; padding: .05rem .4rem; border-radius: 999px; background: #fee2e2; color: var(--out); margin-left: .3rem; }
+
+    /* Scaler-Karten */
+    .scaler { border-left: 4px solid var(--c); gap: .3rem; }
+    .sc-head { display: flex; align-items: center; justify-content: space-between; gap: .6rem; }
+    .sc-head h3 { color: var(--c); }
+    .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--c, var(--orig)); flex-shrink: 0; }
+    .info { cursor: help; color: var(--muted); font-weight: 400; font-size: .8rem; }
+    .oneliner { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .74rem; background: #f3f4f6; padding: .05rem .3rem; border-radius: 4px; color: var(--ink2); }
+    .tex { overflow-x: auto; overflow-y: hidden; white-space: nowrap; }
+    .tex-general { font-size: .86rem; }
+    .f-row { display: grid; grid-template-columns: 3.9rem 1fr; align-items: center; gap: .4rem; border-radius: 6px; padding: .1rem .45rem; min-height: 40px; }
+    .f-row .lbl { font-size: .66rem; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; line-height: 1.2; }
+    .f-row .tex { font-size: .86rem; }
+    .f-live { background: var(--soft); }
+    .f-step { border: 1px dashed color-mix(in srgb, var(--c) 55%, white); }
+    .f-step .placeholder { font-size: .78rem; color: var(--muted); }
+    .kv { display: grid; grid-template-columns: repeat(6, 1fr); gap: .25rem; font-size: .74rem; font-variant-numeric: tabular-nums; }
+    .kv div { display: flex; justify-content: space-between; align-items: baseline; gap: .25rem; background: color-mix(in srgb, var(--c) 8%, white); border-radius: 5px; padding: .12rem .35rem; line-height: 1.3; white-space: nowrap; }
+    .kv span:first-child { color: var(--muted); font-size: .68rem; }
+    .kv span:last-child { font-weight: 600; }
+
+    body.expert .explain-only { display: none !important; }
+    body:not(.expert) .expert-only { display: none !important; }
+
+    /* kleinere Bildschirme: Formeln etwas kleiner, Einzeiler nur als Tooltip (ⓘ) */
+    @media (max-width: 1450px) {
+      .f-row .tex, .tex-general { font-size: .8rem; }
+      .kv { grid-template-columns: repeat(3, 1fr); }
+      table.overview { font-size: .72rem; }
+      .info-row { grid-template-columns: .8fr 1.45fr 1fr; }
+    }
+    @media (max-height: 820px) and (min-width: 1151px) {
+      .oneliner { display: none !important; }
+      .card { padding: .4rem .6rem; }
+      .f-row { min-height: 36px; }
+    }
+    @media (max-width: 1150px) {
+      .layout { grid-template-columns: 1fr; }
+      .sub { white-space: normal; }
+      header.top { flex-wrap: wrap; }
+    }
+    @media (max-width: 700px) {
+      .info-row { grid-template-columns: 1fr; }
+      .kv { grid-template-columns: repeat(3, 1fr); }
+    }
+  </style>
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <h1>Feature-Scaling: MinMax · Robust · Standard</h1>
+    <p class="sub explain-only">Dieselben Daten, drei Skalierungen. Setze Ausreißer und beobachte, welche Achse sich zusammendrückt.</p>
+    <p class="sub expert-only">sklearn-Scaler auf einer 1D-Stichprobe: x' = (x − c) / s mit verfahrensspezifischem Zentrum c und Skala s.</p>
+    <div class="group" style="align-self:center">
+      <button class="btn" id="import-btn" title="CSV-Datei laden">CSV laden</button>
+      <input type="file" id="file-input" accept=".csv,.txt,text/csv" hidden>
+      <button class="btn primary" id="export-btn" title="Original- und skalierte Werte als CSV speichern">CSV speichern</button>
+    </div>
+    <label class="switch"><input type="checkbox" id="explain-toggle" checked> Erklärmodus</label>
+  </header>
+
+  <div class="toolbar">
+    <div class="seg" id="tool-seg">
+      <button data-tool="mu">μ verschieben</button>
+      <button data-tool="outlier">Ausreißer setzen</button>
+      <button data-tool="inspect">Punkt untersuchen</button>
+    </div>
+    <div class="vsep"></div>
+    <div class="group">
+      <select id="dist-select">
+        <option value="normal">Normalverteilt</option>
+        <option value="skew">Rechtsschief</option>
+        <option value="uniform">Gleichverteilt</option>
+        <option value="csv" disabled hidden>CSV-Daten</option>
+      </select>
+      <button class="btn" id="freeze-btn">⏸ Einfrieren</button>
+      <button class="btn" id="resample-btn" title="Neue Stichprobe ziehen">↻ Neu</button>
+    </div>
+    <div class="vsep"></div>
+    <div class="group">
+      <button class="btn" id="add-outlier-btn" title="Zufälligen Ausreißer hinzufügen">+ Ausreißer</button>
+      <button class="btn danger" id="clear-outlier-btn" title="Alle gesetzten Ausreißer löschen">✕ Ausreißer</button>
+    </div>
+    <div class="vsep"></div>
+    <div class="group">
+      <span class="group-label">Skala</span>
+      <div class="seg" id="axis-seg">
+        <button data-axis="common">gemeinsam</button>
+        <button data-axis="own">je Achse</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="layout">
+    <div class="left">
+      <div id="canvas-container"></div>
+
+      <div class="info-row">
+        <section class="card">
+          <h3>Simulation</h3>
+          <div class="slider-row"><b>μ</b><input type="range" id="mu-slider" min="10" max="90" step="0.5" value="50"><span id="mu-value"></span></div>
+          <div class="slider-row"><b>σ</b><input type="range" id="sigma-slider" min="1" max="25" step="0.5" value="8"><span id="sigma-value"></span></div>
+          <div class="slider-row"><b>n</b><input type="range" id="n-slider" min="20" max="1000" step="10" value="300"><span id="n-value"></span></div>
+          <p id="csv-hint" class="muted" hidden></p>
+        </section>
+
+        <section class="card">
+          <h3>Überblick: x' = (x − Zentrum) / Skala</h3>
+          <table class="overview">
+            <thead><tr><th>Scaler</th><th>Zentrum</th><th>Skala</th><th>Ergebnis</th><th>Ausreißer</th></tr></thead>
+            <tbody>
+              <tr style="--c: var(--minmax)"><td>MinMax</td><td>min</td><td>max − min</td><td>[0, 1]</td><td>stark</td></tr>
+              <tr style="--c: var(--robust)"><td>Robust</td><td>Median</td><td>IQR</td><td>x̃ = 0, IQR = 1</td><td>kaum</td></tr>
+              <tr style="--c: var(--standard)"><td>Standard</td><td>x̄</td><td>s</td><td>x̄ = 0, s = 1</td><td>mittel</td></tr>
+            </tbody>
+          </table>
+          <p class="explain-only">Alle drei sind <b>lineare</b> Transformationen: Die Form bleibt, nur Lage und Maßstab ändern sich.</p>
+        </section>
+
+        <section class="card">
+          <h3 id="spread-title">Streuung um μ</h3>
+          <div class="stat-grid">
+            <span>Punkte gesamt</span><span id="count-total">0</span>
+            <span id="lbl-1">innerhalb 1σ</span><span id="count-1">0</span>
+            <span id="lbl-2">innerhalb 2σ</span><span id="count-2">0</span>
+            <span id="lbl-3">innerhalb 3σ</span><span id="count-3">0</span>
+          </div>
+          <div class="gauss tex" id="gauss-live"></div>
+          <p id="gauss-note" class="muted" hidden>Gauß-Dichte nur bei normalverteilter Simulation.</p>
+        </section>
+      </div>
+    </div>
+
+    <aside class="right">
+      <div class="sel-bar">
+        <span class="sel-text" id="sel-text"></span>
+        <button class="btn small danger" id="sel-delete" hidden>Punkt löschen</button>
+        <button class="btn small" id="sel-clear" hidden title="Auswahl aufheben">✕</button>
+      </div>
+      <div id="scaler-cards" style="display:contents"></div>
+    </aside>
+  </div>
+</div>
+
+<script>
+// =====================================================================
+//  Konstanten & Zustand
+// =====================================================================
+let W = 900;                       // wird an die Spaltenbreite angepasst
+const BASE_ORIG = { h: 186, titleY: 18, cloudY: 80, amp: 32, axisY: 128, boxY: 152, boxH: 14 };
+const BASE_STRIP = { h: 80, titleOff: 17, cloudOff: 41, amp: 16, axisOff: 62 };
+const BASE_H = BASE_ORIG.h + 3 * BASE_STRIP.h;
+let ORIG, STRIP, H;                // werden in applyLayout() gesetzt
+const PAD_L = 40, PAD_R = 24;
+const SIM_DOMAIN = [0, 100];
+
+const C = {
+  orig: [37, 99, 235], minmax: [234, 88, 12], robust: [5, 150, 105], standard: [124, 58, 237],
+  out: [220, 38, 38], ink: [31, 41, 55], muted: [107, 114, 128], grid: [229, 231, 235]
+};
+
+const DIST_NAMES = { normal: 'Normalverteilt', skew: 'Rechtsschief', uniform: 'Gleichverteilt' };
+
+const SCALERS = [
+  {
+    key: 'minmax', name: 'MinMax-Scaler', canvasFormula: "x' = (x − min) / (max − min)",
+    center: s => s.min, spread: s => s.max - s.min,
+    sk: 'MinMaxScaler(feature_range=(0, 1))', skNote: 'scale_ = 1/(max − min)',
+    oneLiner: 'Kleinster Wert → 0, größter → 1. Ein Ausreißer staucht alle übrigen Punkte.',
+    explain: 'Verschiebt und staucht die Daten linear in das Intervall [0, 1]. Ein einziger Ausreißer bestimmt min bzw. max und drückt alle übrigen Punkte zusammen. Gut geeignet, wenn ein fester Wertebereich gebraucht wird (z. B. Pixelwerte, neuronale Netze).',
+    general: String.raw`x' = \dfrac{x - x_{\min}}{x_{\max} - x_{\min}}`
+  },
+  {
+    key: 'robust', name: 'Robust-Scaler', canvasFormula: "x' = (x − Median) / IQR",
+    center: s => s.med, spread: s => s.iqr,
+    sk: 'RobustScaler(quantile_range=(25, 75))', skNote: 'Quantile wie np.percentile',
+    oneLiner: 'Median → 0, mittlere 50 % → Breite 1. Robust gegen Ausreißer.',
+    explain: 'Zentriert am Median und teilt durch den Interquartilsabstand IQR = Q3 − Q1. Ausreißer verändern Median und Quartile kaum, deshalb bleibt die Hauptmasse stabil. Gut geeignet für Daten mit Ausreißern.',
+    general: String.raw`x' = \dfrac{x - \tilde{x}}{Q_3 - Q_1}`
+  },
+  {
+    key: 'standard', name: 'Standard-Scaler', canvasFormula: "z = (x − x̄) / s",
+    center: s => s.mean, spread: s => s.std,
+    sk: 'StandardScaler()', skNote: 'scale_ = √var_, ddof = 0',
+    oneLiner: 'Mittelwert → 0, Std.-Abw. → 1 (z-Werte). Ausreißer wirken mittel.',
+    explain: 'Zentriert am Mittelwert und teilt durch die Standardabweichung (Division durch n). Ausreißer verschieben x̄ und vergrößern s. Gut geeignet für annähernd normalverteilte Daten und viele ML-Verfahren (lineare Modelle, PCA, k-Means).',
+    general: String.raw`z = \dfrac{x - \bar{x}}{s},\;\; s = \sqrt{\tfrac{1}{n}\textstyle\sum(x_i - \bar{x})^2}`
+  }
+];
+// Vertikales Layout mit Faktor S strecken (Titelzeilen und Textgrößen bleiben fest)
+function applyLayout(S) {
+  const sc1 = (v, base) => Math.round(base + (v - base) * S);
+  const o = BASE_ORIG, t = o.titleY;
+  ORIG = { titleY: t, boxH: o.boxH, h: sc1(o.h, t), cloudY: sc1(o.cloudY, t), amp: Math.round(o.amp * S), axisY: sc1(o.axisY, t), boxY: sc1(o.boxY, t) };
+  const b = BASE_STRIP, to = b.titleOff;
+  STRIP = { titleOff: to, h: sc1(b.h, to), cloudOff: sc1(b.cloudOff, to), amp: Math.round(b.amp * S), axisOff: sc1(b.axisOff, to) };
+  H = ORIG.h + 3 * STRIP.h;
+  SCALERS.forEach((sc, i) => {
+    sc.top = ORIG.h + i * STRIP.h;
+    sc.titleY = sc.top + STRIP.titleOff;
+    sc.cloudY = sc.top + STRIP.cloudOff;
+    sc.amp = STRIP.amp;
+    sc.axisY = sc.top + STRIP.axisOff;
+  });
+}
+applyLayout(1);
+
+const state = {
+  source: 'sim', dist: 'normal', mu: 50, sigma: 8, n: 300,
+  frozen: false, tool: 'inspect', axisMode: 'common',
+  csvName: '', csvDomain: [0, 1]
+};
+
+let pts = [];          // { v, j, manual }
+let selected = null;   // Referenz auf einen Punkt in pts
+let hitList = [];      // gezeichnete Positionen für Klick-Tests
+let axisDom = {};      // geglättete Achsenbereiche
+let cur = null;        // Ergebnisse des aktuellen Frames
+
+// =====================================================================
+//  Statistik
+// =====================================================================
+function pct(sorted, p) {
+  if (!sorted.length) return 0;
+  const idx = (sorted.length - 1) * p;
+  const lo = Math.floor(idx), hi = Math.ceil(idx), w = idx - lo;
+  return sorted[lo] * (1 - w) + sorted[hi] * w;
+}
+
+function computeStats(vals) {
+  const n = vals.length;
+  if (!n) return null;
+  const s = [...vals].sort((a, b) => a - b);
+  let sum = 0;
+  for (const v of s) sum += v;
+  const mean = sum / n;
+  let ss = 0;
+  for (const v of s) ss += (v - mean) ** 2;
+  const q1 = pct(s, 0.25), med = pct(s, 0.5), q3 = pct(s, 0.75);
+  return { n, sorted: s, min: s[0], max: s[n - 1], mean, std: Math.sqrt(ss / n), q1, med, q3, iqr: q3 - q1 };
+}
+
+// Wie sklearn: Skala 0 wird durch 1 ersetzt
+const safeSpread = s => (s === 0 ? 1 : s);
+const applyScale = (v, sc, st) => (v - sc.center(st)) / safeSpread(sc.spread(st));
+
+// Relative Punktdichte (0..1) für die Form der Punktwolke
+function densities(vals, st) {
+  const bw = Math.max(2 * st.iqr / Math.cbrt(st.n), (st.max - st.min) / 300) || 1;
+  const idx = vals.map(v => Math.floor((v - st.min) / bw));
+  const cnt = new Map();
+  idx.forEach(i => cnt.set(i, (cnt.get(i) || 0) + 1));
+  const k = [1, 2, 3, 2, 1];
+  const cache = new Map();
+  let maxD = 0;
+  const smooth = i => {
+    if (cache.has(i)) return cache.get(i);
+    let a = 0;
+    for (let d = -2; d <= 2; d++) a += (cnt.get(i + d) || 0) * k[d + 2];
+    cache.set(i, a);
+    return a;
+  };
+  const raw = idx.map(i => { const d = smooth(i); if (d > maxD) maxD = d; return d; });
+  return raw.map(d => d / (maxD || 1));
+}
+
+// =====================================================================
+//  Formatierung
+// =====================================================================
+function clean(v, d) { return Math.abs(v) < 0.5 * Math.pow(10, -d) ? 0 : v; }
+function fmt(v, d) { return clean(v, d).toFixed(d).replace('.', ',').replace('-', '−'); }
+function tex(v, d) { return clean(v, d).toFixed(d).replace('.', '{,}'); }
+function texSub(v, d) { return clean(v, d) < 0 ? `(${tex(v, d)})` : tex(v, d); }
+
+function origDomain() { return state.source === 'sim' ? SIM_DOMAIN : state.csvDomain; }
+function decO() {
+  const d = origDomain();
+  return Math.min(5, Math.max(0, 4 - Math.floor(Math.log10(Math.max(1e-9, d[1] - d[0])))));
+}
+const DEC_S = 3;
+
+function niceStep(range, count) {
+  const raw = range / count;
+  const p = Math.pow(10, Math.floor(Math.log10(raw)));
+  const f = raw / p;
+  return (f < 1.5 ? 1 : f < 3 ? 2 : f < 7 ? 5 : 10) * p;
+}
+
+// =====================================================================
+//  Daten erzeugen
+// =====================================================================
+function newPoint(v, manual = false) { return { v, j: Math.random() * 2 - 1, manual }; }
+
+function drawSample() {
+  const z = randomGaussian(0, 1);
+  if (state.dist === 'skew') {
+    const s = 0.75, m = Math.exp(s * s / 2);
+    const sd = Math.sqrt((Math.exp(s * s) - 1) * Math.exp(s * s));
+    return state.mu + state.sigma * (Math.exp(s * z) - m) / sd;
+  }
+  if (state.dist === 'uniform') return state.mu + state.sigma * Math.sqrt(3) * (2 * Math.random() - 1);
+  return state.mu + state.sigma * z;
+}
+
+const regularCount = () => pts.reduce((a, p) => a + (p.manual ? 0 : 1), 0);
+
+function trimToN() {
+  let excess = regularCount() - state.n;
+  if (excess <= 0) return;
+  pts = pts.filter(p => {
+    if (excess > 0 && !p.manual && p !== selected) { excess--; return false; }
+    return true;
+  });
+}
+
+function fillAll() {
+  let missing = state.n - regularCount();
+  while (missing-- > 0) pts.push(newPoint(drawSample()));
+}
+
+function stepSampling() {
+  if (state.source !== 'sim' || state.frozen) return;
+  const reg = regularCount();
+  const k = reg < state.n ? Math.max(3, Math.ceil(state.n / 90)) : 3;
+  for (let i = 0; i < k; i++) pts.push(newPoint(drawSample()));
+  trimToN();
+}
+
+function resetSample() {
+  pts = pts.filter(p => p.manual);
+  if (selected && !selected.manual) selected = null;
+  if (state.frozen) fillAll();
+}
+
+function updateCsvDomain() {
+  if (!pts.length) return;
+  let lo = Infinity, hi = -Infinity;
+  for (const p of pts) { lo = Math.min(lo, p.v); hi = Math.max(hi, p.v); }
+  const pad = (hi - lo) * 0.08 || Math.abs(lo) * 0.1 || 1;
+  state.csvDomain = [lo - pad, hi + pad];
+}
+
+// =====================================================================
+//  p5: Setup & Draw
+// =====================================================================
+function containerWidth() {
+  const el = document.getElementById('canvas-container');
+  return Math.max(480, Math.floor(el.clientWidth || 900));
+}
+
+function layoutFactor() {
+  if (window.innerWidth <= 1150) return 1;   // einspaltig: normal scrollen
+  const app = document.querySelector('.app');
+  const layoutTop = document.querySelector('.layout').getBoundingClientRect().top + window.scrollY;
+  const info = document.querySelector('.info-row').getBoundingClientRect().height;
+  const padBottom = parseFloat(getComputedStyle(app).paddingBottom) + parseFloat(getComputedStyle(document.body).paddingBottom);
+  const avail = window.innerHeight - layoutTop - info - 10 - padBottom - 4;
+  return constrain(avail / BASE_H, 0.85, 1.7);
+}
+
+function fitCanvas() {
+  applyLayout(layoutFactor());
+  W = containerWidth();
+  if (W !== width || H !== height) resizeCanvas(W, H);
+}
+
+function setup() {
+  W = containerWidth();
+  applyLayout(layoutFactor());
+  const cnv = createCanvas(W, H);
+  cnv.parent('canvas-container');
+  cnv.mousePressed(onCanvasClick);
+  textFont('-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif');
+  buildScalerCards();
+  wireUI();
+  syncUI();
+  setTimeout(fitCanvas, 50);   // nach dem ersten Layout der Seitenleiste nachjustieren
+}
+
+function windowResized() { fitCanvas(); }
+
+function draw() {
+  background(255);
+  stepSampling();
+  if (selected && !pts.includes(selected)) selected = null;
+
+  const vals = pts.map(p => p.v);
+  const st = computeStats(vals);
+  const dens = st ? densities(vals, st) : [];
+  hitList = [];
+  const selPos = [];
+
+  drawOrig(vals, st, dens, selPos);
+
+  cur = { st, scaled: {} };
+  if (st && st.n >= 2) {
+    for (const sc of SCALERS) {
+      const scaled = vals.map(v => applyScale(v, sc, st));
+      cur.scaled[sc.key] = { vals: scaled, st: computeStats(scaled) };
+    }
+    const doms = targetDomains();
+    for (const sc of SCALERS) {
+      const key = state.axisMode === 'common' ? 'common' : sc.key;
+      drawStrip(sc, cur.scaled[sc.key], dens, smoothDom(key, doms[sc.key]), selPos);
+    }
+  } else {
+    for (const sc of SCALERS) drawEmptyStrip(sc);
+  }
+
+  drawSelection(selPos);
+  if (frameCount % 4 === 1) updateDOM();
+}
+
+// Zielbereiche der Scaler-Achsen
+function targetDomains() {
+  const pad = ([a, b]) => { const p = (b - a) * 0.05 || 0.5; return [a - p, b + p]; };
+  const out = {};
+  if (state.axisMode === 'common') {
+    let lo = 0, hi = 1;
+    for (const sc of SCALERS) { const s = cur.scaled[sc.key].st; lo = Math.min(lo, s.min); hi = Math.max(hi, s.max); }
+    const d = pad([lo, hi]);
+    for (const sc of SCALERS) out[sc.key] = d;
+  } else {
+    for (const sc of SCALERS) {
+      const s = cur.scaled[sc.key].st;
+      let lo = s.min, hi = s.max;
+      if (sc.key === 'standard') { lo = Math.min(lo, -1); hi = Math.max(hi, 1); }
+      out[sc.key] = pad([lo, hi]);
+    }
+  }
+  return out;
+}
+
+function smoothDom(key, target) {
+  const d = axisDom[key];
+  if (!d || !isFinite(d[0]) || !isFinite(d[1])) { axisDom[key] = target.slice(); return axisDom[key]; }
+  d[0] += (target[0] - d[0]) * 0.18;
+  d[1] += (target[1] - d[1]) * 0.18;
+  return d;
+}
+
+// =====================================================================
+//  Zeichnen: Bausteine
+// =====================================================================
+function drawAxis(y, dom, toPx) {
+  stroke(...C.ink, 170); strokeWeight(1);
+  line(PAD_L, y, W - PAD_R, y);
+  const step = niceStep(dom[1] - dom[0], Math.max(5, Math.round(W / 90)));
+  const dec = Math.max(0, -Math.floor(Math.log10(step) + 1e-9));
+  textSize(10.5); textAlign(CENTER, TOP);
+  for (let k = Math.ceil(dom[0] / step); k * step <= dom[1] + 1e-12; k++) {
+    const t = k * step, x = toPx(t);
+    stroke(...C.ink, 170); line(x, y, x, y + 3);
+    noStroke(); fill(...C.muted); text(fmt(t, dec), x, y + 4);
+  }
+}
+
+function drawDot(p, x, y, col, small) {
+  if (p.manual) {
+    stroke(255); strokeWeight(1.2); fill(...C.out, 230); circle(x, y, small ? 7 : 8);
+  } else {
+    noStroke(); fill(...col, 115); circle(x, y, small ? 4.2 : 5);
+  }
+}
+
+function drawTitle(y, name, sub, col) {
+  noStroke(); textAlign(LEFT, BASELINE);
+  textStyle(BOLD); textSize(13); fill(...col);
+  text(name, 10, y);
+  const w = textWidth(name);
+  textStyle(NORMAL); textSize(11.5); fill(...C.muted);
+  text(sub, 10 + w + 8, y);
+}
+
+function downTri(x, y, col) {
+  noStroke(); fill(...col);
+  triangle(x - 4.5, y - 8, x + 4.5, y - 8, x, y - 1);
+}
+
+// =====================================================================
+//  Zeichnen: Original-Panel
+// =====================================================================
+function drawOrig(vals, st, dens, selPos) {
+  const dom = origDomain();
+  const toPx = v => map(v, dom[0], dom[1], PAD_L, W - PAD_R);
+  const o = ORIG;
+
+  const sub = state.source === 'sim'
+    ? `${DIST_NAMES[state.dist]} · μ = ${fmt(state.mu, 1)} · σ = ${fmt(state.sigma, 1)} · n = ${st ? st.n : 0}`
+    : `CSV „${state.csvName}“ · n = ${st ? st.n : 0}`;
+  drawTitle(o.titleY, 'Originaldaten x', sub, C.orig);
+
+  // Legende (rechts in der Titelzeile)
+  textSize(10.5); textAlign(LEFT, BASELINE);
+  const items = [['▼ min / max', C.minmax], ['▼ x̄', C.standard], ['┃ Median, Box = IQR', C.robust]];
+  let lx = W - PAD_R;
+  for (let i = items.length - 1; i >= 0; i--) {
+    lx -= textWidth(items[i][0]);
+    noStroke(); fill(...items[i][1]); text(items[i][0], lx, o.titleY);
+    lx -= 10;
+  }
+
+  // σ-Hilfslinien
+  const c = state.source === 'sim' ? state.mu : (st ? st.mean : null);
+  const s = state.source === 'sim' ? state.sigma : (st ? st.std : null);
+  if (c !== null) {
+    const sym = state.source === 'sim' ? ['μ', 'σ'] : ['x̄', 's'];
+    const top = o.cloudY - o.amp - 4, bot = o.cloudY + o.amp + 4;
+    [[3, 45], [2, 80], [1, 140]].forEach(([k, a]) => {
+      stroke(...C.ink, a); strokeWeight(1.5);
+      const sh = (3 - k) * 4;
+      line(toPx(c - k * s), top + sh, toPx(c - k * s), bot - sh);
+      line(toPx(c + k * s), top + sh, toPx(c + k * s), bot - sh);
+    });
+    noStroke(); fill(...C.ink, 170); textSize(11); textAlign(CENTER, BOTTOM);
+    text(`−1${sym[1]}`, toPx(c - s), top - 1);
+    text(`+1${sym[1]}`, toPx(c + s), top - 1);
+    stroke(34, 197, 94); strokeWeight(2.5);
+    line(toPx(c), top - 1, toPx(c), bot + 1);
+    noStroke(); fill(34, 160, 80); textSize(13); textStyle(BOLD);
+    text(sym[0], toPx(c), top - 2);
+    textStyle(NORMAL);
+  }
+
+  // Punkte
+  pts.forEach((p, i) => {
+    const x = toPx(p.v), y = o.cloudY + p.j * o.amp * (0.12 + 0.88 * (dens[i] || 0));
+    drawDot(p, x, y, C.orig);
+    hitList.push({ p, x, y });
+    if (p === selected) selPos[0] = { x, y, label: fmt(p.v, decO()) };
+  });
+
+  drawAxis(o.axisY, dom, toPx);
+  if (!st) return;
+
+  downTri(toPx(st.min), o.axisY, C.minmax);
+  downTri(toPx(st.max), o.axisY, C.minmax);
+  downTri(toPx(st.mean), o.axisY, C.standard);
+
+  drawBoxplot(st, toPx);
+}
+
+function drawBoxplot(st, toPx) {
+  const { boxY: y, boxH: h } = ORIG;
+  const lf = st.q1 - 1.5 * st.iqr, uf = st.q3 + 1.5 * st.iqr;
+  const s = st.sorted;
+  let wLo = s.find(v => v >= lf), wHi = s[s.length - 1];
+  for (let i = s.length - 1; i >= 0; i--) if (s[i] <= uf) { wHi = s[i]; break; }
+  if (wLo === undefined) wLo = st.med;
+
+  const [xLo, xHi, x1, xm, x3] = [wLo, wHi, st.q1, st.med, st.q3].map(toPx);
+  stroke(...C.ink); strokeWeight(1.2);
+  line(xLo, y + h / 2, x1, y + h / 2);
+  line(x3, y + h / 2, xHi, y + h / 2);
+  line(xLo, y + 2, xLo, y + h - 2);
+  line(xHi, y + 2, xHi, y + h - 2);
+  fill(...C.robust, 35); stroke(...C.robust); rect(x1, y, x3 - x1, h);
+  stroke(...C.robust); strokeWeight(3); line(xm, y - 2, xm, y + h + 2);
+
+  noFill(); stroke(...C.out, 200); strokeWeight(1.2);
+  for (const v of s) if (v < wLo || v > wHi) circle(toPx(v), y + h / 2, 6);
+
+  const d = decO();
+  noStroke(); textSize(10.5); textAlign(RIGHT, TOP); fill(...C.muted);
+  text(`Q1 ${fmt(st.q1, d)}`, x1 - 3, y + h + 3);
+  textAlign(LEFT, TOP); text(`Q3 ${fmt(st.q3, d)}`, x3 + 3, y + h + 3);
+  const mLabel = `x̃ ${fmt(st.med, d)}`;
+  fill(...C.robust);
+  if (x3 - x1 > textWidth(mLabel) + 8) {
+    textAlign(CENTER, TOP); text(mLabel, xm, y + h + 3);
+  } else {
+    textAlign(RIGHT, CENTER); text(`Median ${fmt(st.med, d)}`, Math.min(xLo, x1) - 10, y + h / 2);
+  }
+}
+
+// =====================================================================
+//  Zeichnen: Scaler-Streifen
+// =====================================================================
+function drawStrip(sc, sd, dens, dom, selPos) {
+  const toPx = v => map(v, dom[0], dom[1], PAD_L, W - PAD_R);
+  const col = C[sc.key];
+  const ss = sd.st;
+
+  stroke(...C.grid); strokeWeight(1); line(0, sc.top, W, sc.top);
+
+  // Charakteristisches Band
+  let band, bandLabel;
+  if (sc.key === 'minmax') {
+    band = [0, 1];
+    bandLabel = `Werte in [0, 1] · mittlere 50 % nutzen ${fmt(ss.iqr * 100, 0)} % davon`;
+  } else if (sc.key === 'robust') { band = [ss.q1, ss.q3]; bandLabel = 'mittlere 50 % → Breite 1'; }
+  else { band = [-1, 1]; bandLabel = '±1 Standardabweichung'; }
+  const bTop = sc.cloudY - sc.amp - 4, bBot = sc.axisY;
+  noStroke(); fill(...col, 24);
+  rect(toPx(band[0]), bTop, toPx(band[1]) - toPx(band[0]), bBot - bTop);
+  stroke(...col, 150); strokeWeight(1.5);
+  line(toPx(0), bTop, toPx(0), bBot);
+  if (sc.key === 'minmax') line(toPx(1), bTop, toPx(1), bBot);
+
+  drawTitle(sc.titleY, sc.name, sc.canvasFormula, col);
+  noStroke(); fill(...col); textSize(10.5); textAlign(RIGHT, BASELINE);
+  text(bandLabel, W - PAD_R, sc.titleY);
+
+  pts.forEach((p, i) => {
+    const x = toPx(sd.vals[i]), y = sc.cloudY + p.j * sc.amp * (0.12 + 0.88 * (dens[i] || 0));
+    drawDot(p, x, y, col, true);
+    hitList.push({ p, x, y });
+    if (p === selected) selPos.push({ x, y, label: fmt(sd.vals[i], DEC_S) });
+  });
+
+  drawAxis(sc.axisY, dom, toPx);
+}
+
+function drawEmptyStrip(sc) {
+  stroke(...C.grid); strokeWeight(1); line(0, sc.top, W, sc.top);
+  drawTitle(sc.titleY, sc.name, sc.canvasFormula, C[sc.key]);
+  noStroke(); fill(...C.muted); textSize(12); textAlign(CENTER, CENTER);
+  text('Zu wenige Punkte zum Skalieren', W / 2, sc.cloudY);
+}
+
+function drawSelection(selPos) {
+  const ps = selPos.filter(Boolean);
+  if (!ps.length) return;
+  stroke(...C.ink, 140); strokeWeight(1.2);
+  drawingContext.setLineDash([4, 4]);
+  for (let i = 1; i < ps.length; i++) line(ps[i - 1].x, ps[i - 1].y, ps[i].x, ps[i].y);
+  drawingContext.setLineDash([]);
+  textSize(10.5);
+  for (const q of ps) {
+    noFill(); stroke(255); strokeWeight(4); circle(q.x, q.y, 13);
+    stroke(...C.ink); strokeWeight(2); circle(q.x, q.y, 13);
+    const tw = textWidth(q.label) + 8;
+    const left = q.x + 10 + tw > W ? q.x - 10 - tw : q.x + 10;
+    noStroke(); fill(255, 235); rect(left, q.y - 16, tw, 14, 3);
+    fill(...C.ink); textAlign(LEFT, CENTER); text(q.label, left + 4, q.y - 9);
+  }
+}
+
+// =====================================================================
+//  Interaktion auf dem Canvas
+// =====================================================================
+function onCanvasClick() {
+  const mx = mouseX, my = mouseY;
+  const dom = origDomain();
+  const inOrig = my >= 0 && my < ORIG.h && mx >= PAD_L - 10 && mx <= W - PAD_R + 10;
+  const val = map(constrain(mx, PAD_L, W - PAD_R), PAD_L, W - PAD_R, dom[0], dom[1]);
+
+  if (state.tool === 'mu') {
+    if (!inOrig || state.source !== 'sim') return;
+    state.mu = constrain(Math.round(val * 2) / 2, 10, 90);
+    resetSample(); syncUI();
+  } else if (state.tool === 'outlier') {
+    if (!inOrig) return;
+    pts.push(newPoint(val, true));
+  } else {
+    let best = null, bd = 13 * 13;
+    for (const h of hitList) {
+      const d = (h.x - mx) ** 2 + (h.y - my) ** 2;
+      if (d < bd) { bd = d; best = h.p; }
+    }
+    selected = best;
+  }
+  updateDOM();
+}
+
+// =====================================================================
+//  Seitenleiste (DOM)
+// =====================================================================
+function buildScalerCards() {
+  const host = document.getElementById('scaler-cards');
+  host.innerHTML = SCALERS.map(sc => `
+    <section class="card scaler" style="--c: var(--${sc.key})">
+      <div class="sc-head">
+        <h3><span class="dot"></span>${sc.name} <span class="info explain-only" title="${sc.explain}">ⓘ</span></h3>
+        <div class="tex tex-general" id="g-${sc.key}"></div>
+      </div>
+      <p class="oneliner explain-only" title="${sc.explain}">${sc.oneLiner}</p>
+      <p class="oneliner expert-only"><code>${sc.sk}</code> · ${sc.skNote}</p>
+      <div class="f-row f-live"><span class="lbl">Kenn&shy;werte</span><div class="tex" id="l-${sc.key}"></div></div>
+      <div class="f-row f-step"><span class="lbl">Rechen&shy;weg</span><div class="tex" id="s-${sc.key}"></div></div>
+      <div class="kv" id="kv-${sc.key}" title="Kennwerte nach der Skalierung"></div>
+    </section>`).join('');
+  for (const sc of SCALERS) renderTex(`g-${sc.key}`, sc.general);
+}
+
+const lastContent = {};
+function renderTex(id, src) {
+  if (lastContent[id] === src) return;
+  lastContent[id] = src;
+  katex.render(src, document.getElementById(id), { throwOnError: false, displayMode: false });
+}
+function setHTML(id, html) {
+  if (lastContent[id] === html) return;
+  lastContent[id] = html;
+  document.getElementById(id).innerHTML = html;
+}
+function setHidden(id, h) { document.getElementById(id).hidden = h; }
+
+function liveTex(sc, st, d) {
+  const r = v => Number(clean(v, d).toFixed(d));
+  if (sc.key === 'minmax') {
+    const a = st.min, b = st.max;
+    return String.raw`x_{\min} = ${tex(a, d)},\; x_{\max} = ${tex(b, d)} \;\Rightarrow\; x' = \dfrac{x - ${texSub(a, d)}}{${tex(r(b) - r(a), d)}}`;
+  }
+  if (sc.key === 'robust') {
+    return String.raw`\tilde{x} = ${tex(st.med, d)},\; \text{IQR} = ${tex(st.iqr, d)} \;\Rightarrow\; x' = \dfrac{x - ${texSub(st.med, d)}}{${tex(st.iqr, d)}}`;
+  }
+  return String.raw`\bar{x} = ${tex(st.mean, d)},\; s = ${tex(st.std, d)} \;\Rightarrow\; z = \dfrac{x - ${texSub(st.mean, d)}}{${tex(st.std, d)}}`;
+}
+
+function stepTex(sc, st, x, d) {
+  const c = sc.center(st), s = sc.spread(st);
+  const res = (x - c) / safeSpread(s);
+  const lhs = sc.key === 'standard' ? 'z' : "x'";
+  let denomExpr;
+  if (sc.key === 'minmax') denomExpr = `${tex(st.max, d)} - ${texSub(st.min, d)}`;
+  else if (sc.key === 'robust') denomExpr = String.raw`\text{IQR}`;
+  else denomExpr = tex(st.std, d);
+  const first = String.raw`${lhs} = \dfrac{${tex(x, d)} - ${texSub(c, d)}}{${denomExpr}}`;
+  const zeroNote = s === 0 ? String.raw`\;\;(\text{Skala}=0 \Rightarrow 1)` : '';
+  // Zwischenschritt aus den angezeigten (gerundeten) Werten, damit er nachrechenbar bleibt
+  const r = v => Number(clean(v, d).toFixed(d));
+  const shownSpread = sc.key === 'minmax' ? r(st.max) - r(st.min) : r(s);
+  const second = sc.key === 'standard'
+    ? ''
+    : String.raw` = \dfrac{${tex(r(x) - r(c), d)}}{${tex(s === 0 ? 1 : shownSpread, d)}}`;
+  return String.raw`${first}${second} = \mathbf{${tex(res, DEC_S)}}${zeroNote}`;
+}
+
+function kvHTML(ss) {
+  const cells = [['min', ss.min], ['max', ss.max], ['x̄', ss.mean], ['s', ss.std], ['Med', ss.med], ['IQR', ss.iqr]];
+  return cells.map(([k, v]) => `<div><span>${k}</span><span>${fmt(v, DEC_S)}</span></div>`).join('');
+}
+
+function updateDOM() {
+  if (!cur) return;
+  const st = cur.st;
+  const d = decO();
+  const ok = st && st.n >= 2;
+
+  for (const sc of SCALERS) {
+    if (!ok) {
+      setHTML(`l-${sc.key}`, '<span class="muted" style="font-size:.78rem">Zu wenige Punkte.</span>');
+      setHTML(`s-${sc.key}`, ''); setHTML(`kv-${sc.key}`, '');
+      continue;
+    }
+    renderTex(`l-${sc.key}`, liveTex(sc, st, d));
+    setHTML(`kv-${sc.key}`, kvHTML(cur.scaled[sc.key].st));
+    if (selected) renderTex(`s-${sc.key}`, stepTex(sc, st, selected.v, d));
+    else setHTML(`s-${sc.key}`, '<span class="placeholder">Punkt anklicken (Werkzeug „Punkt untersuchen“)</span>');
+  }
+
+  // Auswahl-Leiste
+  const has = !!(selected && ok);
+  setHidden('sel-clear', !has);
+  setHidden('sel-delete', !(has && selected.manual));
+  if (has) {
+    const rank = st.sorted.indexOf(selected.v) + 1;
+    const boxOut = selected.v < st.q1 - 1.5 * st.iqr || selected.v > st.q3 + 1.5 * st.iqr;
+    setHTML('sel-text', `Ausgewählt: <b>x = ${fmt(selected.v, d)}</b>${selected.manual ? '<span class="tag">gesetzt</span>' : ''} · Rang ${rank} von ${st.n} · ${boxOut ? '<b style="color:var(--out)">Boxplot-Ausreißer</b>' : 'innerhalb 1,5·IQR'}`);
+  } else {
+    setHTML('sel-text', `<b>Werkzeug:</b> ${TOOL_HINTS[state.tool]}`);
+  }
+
+  // Streuung um μ bzw. x̄
+  const sim = state.source === 'sim';
+  const c = sim ? state.mu : (st ? st.mean : 0);
+  const s = sim ? state.sigma : (st ? st.std : 0);
+  const sym = sim ? 'σ' : 's';
+  setHTML('spread-title', sim ? 'Streuung um μ' : 'Streuung um x̄');
+  const n = pts.length;
+  setHTML('count-total', String(n));
+  for (const k of [1, 2, 3]) {
+    const cnt = pts.reduce((a, p) => a + (Math.abs(p.v - c) <= k * s ? 1 : 0), 0);
+    setHTML(`lbl-${k}`, `innerhalb ${k}${sym}`);
+    setHTML(`count-${k}`, n ? `${cnt} (${fmt(cnt / n * 100, 1)} %)` : '0');
+  }
+
+  const gaussOk = sim && state.dist === 'normal';
+  setHidden('gauss-live', !gaussOk);
+  setHidden('gauss-note', gaussOk);
+  if (gaussOk) {
+    const m = tex(state.mu, 1), sg = tex(state.sigma, 1);
+    renderTex('gauss-live', String.raw`f(x) = \dfrac{1}{${sg}\sqrt{2\pi}}\, e^{-\frac{(x-${m})^2}{2\cdot ${sg}^2}}`);
+  }
+}
+
+// =====================================================================
+//  UI-Verdrahtung
+// =====================================================================
+const TOOL_HINTS = {
+  mu: 'Klick in die Originaldaten setzt μ.',
+  outlier: 'Klick in die Originaldaten setzt einen Ausreißer.',
+  inspect: 'Klick auf einen Punkt markiert ihn auf allen Achsen und zeigt unten den Rechenweg.'
+};
+
+function syncUI() {
+  const sim = state.source === 'sim';
+  if (!sim && state.tool === 'mu') state.tool = 'inspect';
+  document.querySelectorAll('#tool-seg button').forEach(b => {
+    b.setAttribute('aria-pressed', String(b.dataset.tool === state.tool));
+    if (b.dataset.tool === 'mu') b.disabled = !sim;
+  });
+  document.querySelectorAll('#axis-seg button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.axis === state.axisMode)));
+  updateDOM();
+
+  const sel = document.getElementById('dist-select');
+  const csvOpt = sel.querySelector('option[value=csv]');
+  csvOpt.hidden = sim;
+  csvOpt.textContent = sim ? 'CSV-Daten' : `CSV: ${state.csvName}`;
+  sel.value = sim ? state.dist : 'csv';
+
+  const fb = document.getElementById('freeze-btn');
+  fb.textContent = state.frozen ? '▶ Weiter' : '⏸ Einfrieren';
+  fb.disabled = !sim;
+  document.getElementById('resample-btn').disabled = !sim;
+
+  for (const id of ['mu', 'sigma', 'n']) {
+    const el = document.getElementById(`${id}-slider`);
+    el.value = state[id];
+    el.disabled = !sim;
+  }
+  document.getElementById('mu-value').textContent = fmt(state.mu, 1);
+  document.getElementById('sigma-value').textContent = fmt(state.sigma, 1);
+  document.getElementById('n-value').textContent = String(state.n);
+  const hint = document.getElementById('csv-hint');
+  hint.hidden = sim;
+  if (!sim) hint.textContent = `CSV-Daten geladen. Zurück zur Simulation über „Daten“.`;
+
+  const cnv = document.querySelector('#canvas-container canvas');
+  if (cnv) cnv.style.cursor = state.tool === 'inspect' ? 'pointer' : 'crosshair';
+}
+
+function wireUI() {
+  document.getElementById('explain-toggle').addEventListener('change', e => {
+    document.body.classList.toggle('expert', !e.target.checked);
+  });
+  document.querySelectorAll('#tool-seg button').forEach(b => b.addEventListener('click', () => {
+    state.tool = b.dataset.tool; syncUI();
+  }));
+  document.querySelectorAll('#axis-seg button').forEach(b => b.addEventListener('click', () => {
+    state.axisMode = b.dataset.axis; syncUI();
+  }));
+  document.getElementById('dist-select').addEventListener('change', e => {
+    if (e.target.value === 'csv') return;
+    state.dist = e.target.value;
+    if (state.source !== 'sim') { state.source = 'sim'; pts = []; selected = null; axisDom = {}; }
+    resetSample(); syncUI();
+  });
+  document.getElementById('freeze-btn').addEventListener('click', () => {
+    state.frozen = !state.frozen;
+    if (state.frozen) { fillAll(); trimToN(); }
+    syncUI();
+  });
+  document.getElementById('resample-btn').addEventListener('click', () => {
+    pts = pts.filter(p => p.manual);
+    if (selected && !selected.manual) selected = null;
+    fillAll(); syncUI();
+  });
+  const sliders = { mu: v => v, sigma: v => v, n: v => Math.round(v) };
+  for (const [id, conv] of Object.entries(sliders)) {
+    document.getElementById(`${id}-slider`).addEventListener('input', e => {
+      state[id] = conv(parseFloat(e.target.value));
+      if (id === 'n') { trimToN(); if (state.frozen) fillAll(); }
+      else resetSample();
+      syncUI();
+    });
+  }
+  document.getElementById('add-outlier-btn').addEventListener('click', addRandomOutlier);
+  document.getElementById('clear-outlier-btn').addEventListener('click', () => {
+    pts = pts.filter(p => !p.manual);
+    if (selected && selected.manual) selected = null;
+    if (state.source === 'csv') updateCsvDomain();
+  });
+  document.getElementById('sel-clear').addEventListener('click', () => { selected = null; updateDOM(); });
+  document.getElementById('sel-delete').addEventListener('click', () => {
+    pts = pts.filter(p => p !== selected); selected = null;
+    if (state.source === 'csv') updateCsvDomain();
+  });
+  document.getElementById('export-btn').addEventListener('click', downloadCSV);
+  const fi = document.getElementById('file-input');
+  document.getElementById('import-btn').addEventListener('click', () => fi.click());
+  fi.addEventListener('change', e => {
+    const f = e.target.files[0];
+    if (!f) return;
+    const r = new FileReader();
+    r.onload = () => importCSV(r.result, f.name);
+    r.readAsText(f);
+    fi.value = '';
+  });
+}
+
+function addRandomOutlier() {
+  const st = computeStats(pts.map(p => p.v));
+  if (!st) return;
+  const spread = st.iqr || st.std || 1;
+  const high = Math.random() < 0.7;
+  let v = high ? st.q3 + (3 + 2.5 * Math.random()) * spread : st.q1 - (3 + 2.5 * Math.random()) * spread;
+  if (state.source === 'sim') v = constrain(v, SIM_DOMAIN[0] + 0.5, SIM_DOMAIN[1] - 0.5);
+  pts.push(newPoint(v, true));
+  if (state.source === 'csv') updateCsvDomain();
+}
+
+// =====================================================================
+//  CSV Import / Export
+// =====================================================================
+function importCSV(text, name) {
+  const lines = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+  if (!lines.length) { alert('Die Datei ist leer.'); return; }
+  const sep = lines[0].includes(';') ? ';' : lines[0].includes('\t') ? '\t' : ',';
+  const parse = s => {
+    let t = (s || '').trim().replace(/^"|"$/g, '');
+    if (sep !== ',') t = t.replace(',', '.');   // deutsches Dezimalkomma
+    const v = Number(t);
+    return t !== '' && isFinite(v) ? v : null;
+  };
+  const rows = lines.map(l => l.split(sep));
+  // erste Spalte, die in der Mehrheit der Zeilen eine Zahl enthält
+  const nCols = Math.max(...rows.map(r => r.length));
+  let col = -1;
+  for (let c = 0; c < nCols && col < 0; c++) {
+    const numeric = rows.filter(r => parse(r[c]) !== null).length;
+    if (numeric >= Math.max(3, rows.length * 0.5)) col = c;
+  }
+  if (col < 0) { alert('Keine Spalte mit mindestens 3 Zahlenwerten gefunden.'); return; }
+  const vals = rows.map(r => parse(r[col])).filter(v => v !== null);
+  const header = parse(rows[0][col]) === null ? rows[0][col].trim().replace(/^"|"$/g, '') : null;
+
+  state.source = 'csv';
+  state.csvName = header ? `${name} · ${header}` : name;
+  state.frozen = true;
+  pts = vals.map(v => newPoint(v));
+  selected = null;
+  axisDom = {};
+  updateCsvDomain();
+  syncUI();
+}
+
+function downloadCSV() {
+  if (!cur || !cur.st || cur.st.n < 2) { alert('Keine (ausreichenden) Daten zum Speichern vorhanden.'); return; }
+  const st = cur.st;
+  let out = 'x,x_minmax,x_robust,x_standard,ausreisser_manuell\n';
+  for (const p of pts) {
+    const r = SCALERS.map(sc => applyScale(p.v, sc, st).toFixed(6));
+    out += `${p.v.toFixed(6)},${r.join(',')},${p.manual ? 1 : 0}\n`;
+  }
+  const blob = new Blob([out], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = 'scaler_daten.csv';
+  document.body.appendChild(a); a.click(); document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+</script>
+</body>
+</html>
