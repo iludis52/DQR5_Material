@@ -1,0 +1,1069 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CSV Preprocessing</title>
+  <style>
+/* stil.css – schlichtes, gut lesbares Aussehen */
+
+:root {
+  --hintergrund: #fbfaf7;
+  --flaeche: #ffffff;
+  --text: #22252a;
+  --text-leise: #5f6670;
+  --rand: #dcd8cf;
+  --akzent: #2f5f8f;
+  --skaliert: #e6f0fa;
+  --warnung: #fff4d6;
+  --warnung-rand: #d9a300;
+  --fehler: #fde8e6;
+  --fehler-rand: #c0392b;
+  --gruen: #1e7a3c;
+  --leer: #eeeeee;
+}
+
+body {
+  margin: 0;
+  background: var(--hintergrund);
+  color: var(--text);
+  font-family: -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
+  line-height: 1.5;
+}
+
+main {
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 24px 16px 64px;
+}
+
+h1 {
+  margin-bottom: 4px;
+}
+
+.untertitel {
+  color: var(--text-leise);
+  margin-top: 0;
+}
+
+section.schritt {
+  background: var(--flaeche);
+  border: 1px solid var(--rand);
+  border-radius: 8px;
+  padding: 16px 20px;
+  margin: 20px 0;
+}
+
+section.schritt h2 {
+  margin-top: 0;
+  color: var(--akzent);
+}
+
+button {
+  font: inherit;
+  padding: 8px 18px;
+  border: none;
+  border-radius: 6px;
+  background: var(--akzent);
+  color: #fff;
+  cursor: pointer;
+  margin-top: 12px;
+}
+
+button:hover {
+  filter: brightness(1.1);
+}
+
+/* Formeln und Rechnungen setzt KaTeX mit eigener Schrift.
+   Lange Rechnungen lassen sich waagerecht scrollen, statt abgeschnitten
+   oder mitten in der Formel umbrochen zu werden. */
+.formel,
+.rechnung {
+  overflow-x: auto;
+  overflow-y: hidden;
+  max-width: 100%;
+  margin: 8px 0;
+}
+
+.formel {
+  background: #f3f1ec;
+  padding: 6px 14px;
+  border-radius: 4px;
+  width: fit-content;
+}
+
+/* KaTeX gibt eigenen Formelzeilen viel Abstand; im Kasten reicht weniger */
+.formel .katex-display,
+.rechnung .katex-display {
+  margin: 4px 0;
+}
+
+/* KaTeX zentriert eigene Formelzeilen; hier sollen sie linksbündig
+   unter dem erklärenden Satz stehen */
+.formel .katex-display > .katex,
+.rechnung .katex-display > .katex {
+  text-align: left;
+}
+
+.legende {
+  list-style: none;
+  padding-left: 0;
+}
+
+.legende li {
+  padding: 2px 0;
+}
+
+.hinweis,
+.warnung,
+.fehler {
+  padding: 8px 12px;
+  border-radius: 6px;
+  margin: 8px 0;
+  border-left: 4px solid;
+}
+
+.hinweis {
+  background: #eef3f8;
+  border-color: var(--akzent);
+}
+
+.warnung {
+  background: var(--warnung);
+  border-color: var(--warnung-rand);
+}
+
+.fehler {
+  background: var(--fehler);
+  border-color: var(--fehler-rand);
+}
+
+.leise {
+  color: var(--text-leise);
+}
+
+/* Datentabellen in einem eigenen Kasten mit Bildlaufleiste */
+.tabellenkasten {
+  max-height: 360px;
+  overflow: auto;
+  border: 1px solid var(--rand);
+  border-radius: 6px;
+  margin: 8px 0;
+}
+
+table {
+  border-collapse: collapse;
+  font-size: 0.9em;
+}
+
+th,
+td {
+  padding: 4px 10px;
+  border-bottom: 1px solid var(--rand);
+  text-align: right;
+  white-space: nowrap;
+}
+
+th {
+  background: #f3f1ec;
+  position: sticky;
+  top: 0;
+}
+
+td.skaliert,
+th.skaliert {
+  background: var(--skaliert);
+}
+
+td.leer {
+  background: var(--leer);
+}
+
+/* Spaltenauswahl in Schritt 2 */
+.spaltenwahl {
+  list-style: none;
+  padding: 0;
+}
+
+.spaltenwahl li {
+  padding: 6px 0;
+  border-bottom: 1px solid var(--rand);
+}
+
+.spaltenwahl .gesperrt {
+  color: var(--text-leise);
+}
+
+.spaltenblock {
+  border-top: 1px solid var(--rand);
+  padding-top: 8px;
+  margin-top: 16px;
+}
+
+/* Testseite */
+.pruefliste li.bestanden {
+  color: var(--gruen);
+}
+
+.pruefliste li.fehlgeschlagen {
+  color: var(--fehler-rand);
+  font-weight: bold;
+}
+
+.checkliste {
+  list-style: none;
+  padding: 0;
+}
+
+.checkliste li {
+  padding: 4px 0;
+}
+
+/* Preprocessing-Arbeitsfläche */
+main { max-width: 1320px; }
+.eyebrow { color: var(--akzent); font-size: .8rem; font-weight: 700; letter-spacing: .15em; margin-bottom: 0; }
+.werkzeuge { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.werkzeuge button { margin: 0; }
+select, input[type=file] { font: inherit; max-width: 100%; padding: 8px; border: 1px solid var(--rand); border-radius: 5px; background: white; color: var(--text); }
+input[type=file] { display: block; margin-top: 10px; box-sizing: border-box; }
+button:disabled { opacity: .5; cursor: not-allowed; }
+button.sekundaer { background: #e8eef4; color: #234967; margin-right: 8px; }
+button:focus-visible, select:focus-visible, input:focus-visible, .tabellenkasten:focus-visible { outline: 3px solid #c07600; outline-offset: 3px; }
+.tabellenkasten { max-height: 520px; }
+th { text-align: left; vertical-align: top; min-width: 190px; z-index: 1; }
+th select { display: block; width: 100%; margin: 8px 0; font-size: .85rem; }
+th small { display: block; font-weight: 400; max-width: 260px; white-space: normal; }
+th div { max-width: 300px; overflow-wrap: anywhere; white-space: normal; }
+td { max-width: 350px; overflow: hidden; text-overflow: ellipsis; }
+.badge { color: var(--akzent); font-size: .7rem; letter-spacing: .08em; margin-top: 6px; }
+.karten { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 16px; }
+.karte { border: 1px solid var(--rand); border-radius: 8px; padding: 16px; overflow-wrap: anywhere; }
+.karte h3 { margin-top: 0; }
+.karte select { display: block; width: 100%; }
+[hidden] { display: none !important; }
+button.sortierknopf { background: transparent; color: var(--akzent); font-weight: 700; text-align: left; margin: 0; padding: 4px 0; white-space: normal; overflow-wrap: anywhere; max-width: 300px; }
+.ordinal-liste { max-height: 360px; overflow: auto; padding-left: 28px; }
+.ordinal-liste li { padding: 8px; border-bottom: 1px solid var(--rand); }
+.ordinal-liste span { display: inline-block; min-width: 160px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.ordinal-liste button { margin: 4px; }
+#ordinaleditor { margin-bottom: 16px; background: #f5f8fb; }
+@media(max-width: 600px) { main { padding: 12px 10px 30px; } section.schritt { padding: 14px; } h1 { font-size: 1.8rem; } }
+
+</style>
+</head>
+<body>
+<main>
+  <header><p class="eyebrow">DATEN VORBEREITEN</p><h1>CSV Preprocessing</h1>
+  <p class="untertitel">Bereinigen, Spalten bearbeiten und modellfertig exportieren. Alle Daten bleiben in deinem Browser.</p></header>
+  <section class="schritt">
+    <h2>1 · CSV laden</h2>
+    <label for="dateiauswahl">CSV-Datei mit Kopfzeile</label>
+    <input type="file" id="dateiauswahl" accept=".csv,text/csv,text/plain">
+    <p class="leise">Komma mit Dezimalpunkt oder Semikolon mit Dezimalkomma werden automatisch erkannt.</p>
+    <div id="importstatus" aria-live="polite"></div>
+  </section>
+  <p id="fehler" class="fehler" role="alert" hidden></p>
+  <div id="arbeitsbereich" hidden>
+    <section class="schritt">
+      <h2>Verarbeitung wiederverwenden</h2>
+      <p>Trainingsdatei laden, Spalten vorbereiten und die Verarbeitung als JSON speichern. Für weitere Dateien: zuerst CSV laden, danach die JSON-Verarbeitung laden. Parameter werden dann unverändert angewendet. Das Target muss vorhanden sein; zusätzliche Spalten werden ignoriert. Unbekannte Kategorien führen zu einer Fehlermeldung.</p>
+      <label for="jsonauswahl">Gespeicherte Verarbeitung laden</label>
+      <input id="jsonauswahl" type="file" accept=".json,application/json">
+      <p id="modellstatus" class="hinweis" aria-live="polite"></p>
+      <button id="modellreset" class="sekundaer" hidden>Neue Verarbeitung auf dieser Datei beginnen</button>
+      <p class="leise">JSON enthält Regeln, Kategoriezuordnungen, Skalierungsparameter und Spaltenschema. Entfernte Datenzeilen, Zeilennummern und die Änderungshistorie werden nicht gespeichert.</p>
+    </section>
+    <section class="schritt">
+      <h2>2 · Spalten vorbereiten</h2>
+      <div class="werkzeuge"><label for="target">Target-Spalte</label><select id="target"></select>
+      <button id="undo" class="sekundaer">Letzte Änderung rückgängig</button></div>
+      <p class="leise">Aktionen stehen direkt im Spaltenkopf. One-Hot ersetzt eine Spalte durch je eine 0/1-Spalte pro Kategorie. Skalierung ersetzt die Werte in derselben Spalte.</p>
+      <p id="datenstatus" aria-live="polite"></p>
+      <p class="leise">Klick auf einen Spaltennamen: aufsteigend ↑, absteigend ↓, Originalreihenfolge ↕. Zahlen werden nach Größe, Texte alphabetisch sortiert. Die Sortierung gilt für alle Tabellenseiten und verändert den Export nicht.</p>
+      <div id="ordinaleditor" class="karte" role="region" aria-label="Ordinale Reihenfolge festlegen" hidden></div>
+      <p class="leise">Einzelne Datenzeilen lassen sich links in der Tabelle löschen und während der Sitzung über „Letzte Änderung rückgängig“ wiederherstellen. Bei eigener Verarbeitung werden Skalierungen neu berechnet; bei geladener JSON-Verarbeitung bleiben Parameter fest.</p>
+      <div id="tabelle" class="tabellenkasten" tabindex="0" aria-label="Datenvorschau"></div>
+      <div id="seitennavigation" class="werkzeuge" aria-label="Tabellenseiten"></div>
+      <div id="geloescht"></div>
+    </section>
+    <section class="schritt">
+      <h2>3 · Skalierung auswählen</h2>
+      <p>Die Vorschläge sind Heuristiken anhand der Daten. Die passende Methode hängt auch vom Modell ab. „Normalisierung“ meint hier Min-Max-Skalierung auf [0, 1].</p>
+      <div id="vorschlaege" class="karten"></div>
+      <p class="leise">Vor dem Modelltraining die Daten extern in Training und Test trennen. Die Verarbeitung auf der Trainingsdatei festlegen und als JSON speichern; auf die Testdatei anschließend dieselbe JSON anwenden. Ohne geladene JSON werden Parameter aus der gesamten verbleibenden Datei bestimmt.</p>
+    </section>
+    <section class="schritt">
+      <h2>4 · Exportieren</h2>
+      <p>Standardformat: UTF-8-CSV, Komma als Trennzeichen, Dezimalpunkt, Kopfzeile und kein Zeilenindex. Zuerst numerische Features, danach das Target oder seine One-Hot-Spalten. Zahlen werden ohne feste Nachkommastellen exportiert.</p>
+      <div id="exportstatus" aria-live="polite"></div>
+      <button id="speichern" disabled>Bereinigte CSV herunterladen</button>
+      <button id="jsonspeichern" disabled>Verarbeitung als JSON herunterladen</button>
+    </section>
+  </div>
+</main>
+<script>
+// csv.js – CSV-Text lesen und schreiben.
+// Enthält nur Textverarbeitung, nichts, was mit der Seite zu tun hat.
+// Dadurch lässt sich alles hier in tests.html automatisch prüfen.
+
+
+// Erkennt, ob die Datei im internationalen Format (Komma trennt, Punkt
+// als Dezimalzeichen) oder im deutschen Format (Semikolon trennt, Komma
+// als Dezimalzeichen) vorliegt. Entscheidend ist die Kopfzeile, weil dort
+// keine Dezimalzahlen stehen, die das Zählen der Kommas stören würden.
+function erkenneFormat(text) {
+  // Nur Trennzeichen außerhalb zitierter Felder zählen.
+  const kopfzeile = text.trimStart();
+  let zitiert = false;
+  let anzahlSemikolons = 0;
+  let anzahlKommas = 0;
+  for (const zeichen of kopfzeile) {
+    if (zeichen === '"') zitiert = !zitiert;
+    if (zeichen === "\n" && !zitiert) break;
+    if (zitiert) continue;
+    if (zeichen === ";") {
+      anzahlSemikolons = anzahlSemikolons + 1;
+    }
+    if (zeichen === ",") {
+      anzahlKommas = anzahlKommas + 1;
+    }
+  }
+  if (anzahlSemikolons > anzahlKommas) {
+    return "deutsch";
+  }
+  return "international";
+}
+
+
+function trennzeichenFuer(format) {
+  if (format === "deutsch") {
+    return ";";
+  }
+  return ",";
+}
+
+
+// Zerlegt den Text Zeichen für Zeichen in Datensätze.
+// Ein einfaches split() reicht nicht, weil Werte in Anführungszeichen
+// das Trennzeichen oder sogar Zeilenumbrüche enthalten dürfen
+// (z. B. "Müller; Anna"). Excel erzeugt solche Werte.
+// Jeder Datensatz merkt sich seine Zeilennummer in der Datei,
+// damit Fehlermeldungen die richtige Zeile nennen.
+function zerlegeInDatensaetze(text, trennzeichen) {
+  const datensaetze = [];
+  let felder = [];
+  let feld = "";
+  let inAnfuehrungszeichen = false;
+  let aktuelleZeile = 1;
+  let startzeileDesDatensatzes = 1;
+
+  let i = 0;
+  while (i < text.length) {
+    const zeichen = text[i];
+
+    if (inAnfuehrungszeichen) {
+      if (zeichen === '"' && text[i + 1] === '"') {
+        // Zwei Anführungszeichen hintereinander stehen für ein echtes "
+        feld = feld + '"';
+        i = i + 1;
+      } else if (zeichen === '"') {
+        inAnfuehrungszeichen = false;
+      } else {
+        if (zeichen === "\n") {
+          aktuelleZeile = aktuelleZeile + 1;
+        }
+        feld = feld + zeichen;
+      }
+    } else if (zeichen === '"') {
+      inAnfuehrungszeichen = true;
+    } else if (zeichen === trennzeichen) {
+      felder.push(feld);
+      feld = "";
+    } else if (zeichen === "\n") {
+      felder.push(feld);
+      datensaetze.push({ felder: felder, zeile: startzeileDesDatensatzes });
+      felder = [];
+      feld = "";
+      aktuelleZeile = aktuelleZeile + 1;
+      startzeileDesDatensatzes = aktuelleZeile;
+    } else {
+      feld = feld + zeichen;
+    }
+
+    i = i + 1;
+  }
+
+  if (inAnfuehrungszeichen) {
+    throw new Error(
+      "In Zeile " + startzeileDesDatensatzes + " wird ein Anführungszeichen geöffnet, " +
+      "aber nie geschlossen. Bitte die Datei in einem Texteditor prüfen."
+    );
+  }
+
+  // Letzter Datensatz, falls die Datei nicht mit einem Zeilenumbruch endet
+  if (feld !== "" || felder.length > 0) {
+    felder.push(feld);
+    datensaetze.push({ felder: felder, zeile: startzeileDesDatensatzes });
+  }
+
+  return datensaetze;
+}
+
+
+function istLeereZeile(datensatz) {
+  return datensatz.felder.length === 1 && datensatz.felder[0].trim() === "";
+}
+
+
+// Liest den Text einer CSV-Datei.
+// Ergebnis: { format, kopfzeile, zeilen } – alle Werte bleiben Text,
+// genau so, wie sie in der Datei stehen.
+// Bei Problemen entsteht ein Fehler mit einer Meldung für Menschen.
+function leseCsv(text) {
+  // Unsichtbare Markierung (BOM) am Dateianfang entfernen, sonst
+  // klebt sie am Namen der ersten Spalte.
+  if (text.startsWith("﻿")) {
+    text = text.slice(1);
+  }
+  // Windows- und alte Mac-Zeilenumbrüche vereinheitlichen
+  text = text.replaceAll("\r\n", "\n").replaceAll("\r", "\n");
+
+  if (text.trim() === "") {
+    throw new Error("Die Datei ist leer. Sie enthält keine Kopfzeile und keine Daten.");
+  }
+
+  const format = erkenneFormat(text);
+  const alleDatensaetze = zerlegeInDatensaetze(text, trennzeichenFuer(format));
+
+  const datensaetze = [];
+  for (const datensatz of alleDatensaetze) {
+    if (!istLeereZeile(datensatz)) {
+      datensaetze.push(datensatz);
+    }
+  }
+
+  if (datensaetze.length < 2) {
+    throw new Error("Die Datei enthält nur eine Kopfzeile, aber keine Datenzeilen.");
+  }
+
+  const kopfzeile = datensaetze[0].felder;
+  const anzahlSpalten = kopfzeile.length;
+  const zeilen = [];
+
+  for (let i = 1; i < datensaetze.length; i = i + 1) {
+    const datensatz = datensaetze[i];
+    if (datensatz.felder.length > anzahlSpalten) {
+      throw new Error(
+        "Zeile " + datensatz.zeile + " hat " + datensatz.felder.length +
+        " statt " + anzahlSpalten + " Werte. Die Kopfzeile hat " + anzahlSpalten +
+        " Spalten, deshalb muss jede Zeile genau so viele Werte haben."
+      );
+    }
+    while (datensatz.felder.length < anzahlSpalten) datensatz.felder.push("");
+    zeilen.push(datensatz.felder);
+  }
+
+  return { format: format, kopfzeile: kopfzeile, zeilen: zeilen };
+}
+
+
+// Wandelt einen Text in eine Zahl um. Gibt null zurück,
+// wenn der Text keine Zahl ist (oder leer ist).
+// Bewusst streng: parseFloat("5abc") ergäbe 5, das wäre irreführend.
+function textZuZahl(text, format) {
+  let bereinigt = text.trim();
+  if (format === "deutsch") {
+    bereinigt = bereinigt.replace(",", ".");
+  }
+  // Erlaubt: optionales Vorzeichen, Ziffern, ein Dezimalpunkt, optional Exponent (1e-3)
+  const zahlenmuster = /^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$/;
+  if (!zahlenmuster.test(bereinigt)) {
+    return null;
+  }
+  const zahl = Number(bereinigt);
+  return Number.isFinite(zahl) ? zahl : null;
+}
+
+
+// Zahl als Text mit drei Nachkommastellen,
+// im deutschen Format mit Dezimalkomma.
+function zahlZuText(zahl, format) {
+  let text = zahl.toFixed(3);
+  // Winzige negative Rundungsreste (z. B. -0.0000001) würden als "-0.000"
+  // erscheinen. Das verwirrt beim Lernen, daher als "0.000" zeigen.
+  if (text === "-0.000") {
+    text = "0.000";
+  }
+  if (format === "deutsch") {
+    text = text.replace(".", ",");
+  }
+  return text;
+}
+
+
+// Setzt einen Wert in Anführungszeichen, wenn er sonst die
+// CSV-Struktur zerstören würde.
+function maskiereWert(wert, trennzeichen) {
+  const brauchtAnfuehrungszeichen =
+    wert.includes(trennzeichen) || wert.includes('"') || wert.includes("\n");
+  if (!brauchtAnfuehrungszeichen) {
+    return wert;
+  }
+  return '"' + wert.replaceAll('"', '""') + '"';
+}
+
+
+// Baut aus Kopfzeile und Zeilen (alles Text) wieder einen CSV-Text.
+function schreibeCsv(kopfzeile, zeilen, format) {
+  const trennzeichen = trennzeichenFuer(format);
+  const textzeilen = [];
+
+  const alleZeilen = [kopfzeile].concat(zeilen);
+  for (const zeile of alleZeilen) {
+    const maskierteWerte = [];
+    for (const wert of zeile) {
+      maskierteWerte.push(maskiereWert(wert, trennzeichen));
+    }
+    textzeilen.push(maskierteWerte.join(trennzeichen));
+  }
+
+  return textzeilen.join("\n") + "\n";
+}
+
+</script>
+<script>
+// Reine Datenfunktionen. Originaldaten bleiben unverändert; Konfigurationen sind rücksetzbar.
+const METHODEN = { original: 'Nicht skalieren', standard: 'Standardisierung', minmax: 'Normalisierung (Min-Max)', robust: 'Robust Scaling' };
+function fehlt(wert) {
+  return /^(?:|na|n\/a|nan|null|none)$/i.test(wert.trim());
+}
+function bereinigeImport(daten) {
+  const zeilen = daten.zeilen.filter(zeile => !zeile.some(fehlt));
+  return { ...daten, zeilen, entfernt: daten.zeilen.length - zeilen.length };
+}
+function quantil(sortiert, p) {
+  const pos = (sortiert.length - 1) * p;
+  const links = Math.floor(pos), anteil = pos - links;
+  return sortiert[links] * (1 - anteil) + sortiert[Math.ceil(pos)] * anteil;
+}
+function statistik(werte) {
+  const sortiert = [...werte].sort((a, b) => a - b);
+  const min = sortiert[0], max = sortiert.at(-1);
+  // Skalierter Rechenraum vermeidet Überlauf bei großen endlichen Zahlen.
+  const basis = Math.max(Math.abs(min), Math.abs(max)) || 1;
+  const norm = werte.map(x => x / basis);
+  const mittel = norm.reduce((a, x) => a + x / norm.length, 0);
+  const sigma = Math.sqrt(norm.reduce((a, x) => a + (x - mittel) ** 2 / norm.length, 0));
+  const q1 = quantil(sortiert, .25), q3 = quantil(sortiert, .75), median = quantil(sortiert, .5);
+  const iqrNorm = q3 / basis - q1 / basis;
+  const ausreisser = norm.filter(x => x < q1 / basis - 1.5 * iqrNorm || x > q3 / basis + 1.5 * iqrNorm).length;
+  return { min, max, basis, mittel, sigma, q1, q3, median, iqrNorm, ausreisser };
+}
+function empfehlung(name, werte) {
+  const s = statistik(werte);
+  if (s.min === s.max) return { methode: 'original', grund: 'Alle Werte sind gleich. Die Spalte enthält keine Variation; Löschen prüfen.' };
+  if (/^(id|nr|nummer|index)$/i.test(name.trim())) return { methode: 'original', grund: 'Der Name deutet auf eine ID hin. IDs sind meist keine Messgrößen; Löschen prüfen.' };
+  if (werte.every(x => x === 0 || x === 1)) return { methode: 'original', grund: 'Binäre 0/1-Werte sind bereits passend kodiert.' };
+  if (s.ausreisser && s.iqrNorm > 0) return { methode: 'robust', grund: `${s.ausreisser} von ${werte.length} Werten liegen außerhalb der 1,5-IQR-Grenzen. Median und Quartilsabstand reagieren weniger empfindlich auf Ausreißer.` };
+  if (s.ausreisser) return { methode: 'standard', grund: 'Ausreißer erkannt, aber der Quartilsabstand ist 0: Robust Scaling ist nicht möglich. Standardisierung ist eine Alternative, bleibt jedoch ausreißerempfindlich.' };
+  return { methode: 'standard', grund: 'Keine Ausreißer nach der 1,5-IQR-Regel erkannt. Zentrierung auf Mittelwert 0 und Streuung 1 erleichtert den Vergleich unterschiedlicher Einheiten. Falls das Modell einen festen Wertebereich benötigt, Min-Max wählen.' };
+}
+function transformiere(werte, methode) {
+  if (methode === 'original') return werte.slice();
+  if (!Object.hasOwn(METHODEN, methode)) throw new Error('Unbekannte Skalierung.');
+  const s = statistik(werte);
+  if (s.min === s.max) throw new Error('Konstante Spalten können nicht sinnvoll skaliert werden.');
+  let mitte, teiler;
+  if (methode === 'standard') { mitte = s.mittel; teiler = s.sigma; }
+  if (methode === 'minmax') { mitte = s.min / s.basis; teiler = s.max / s.basis - mitte; }
+  if (methode === 'robust') { mitte = s.median / s.basis; teiler = s.iqrNorm; }
+  if (!(teiler > 0)) throw new Error('Die Skalierung ist nicht möglich: Streuung bzw. Quartilsabstand ist 0.');
+  const ergebnis = werte.map(x => (x / s.basis - mitte) / teiler);
+  if (ergebnis.some(x => !Number.isFinite(x))) throw new Error('Die Skalierung überschreitet den darstellbaren Zahlenbereich.');
+  return ergebnis;
+}
+function neueKonfiguration(daten) {
+  return { target: null, entfernteZeilen: [], spalten: daten.kopfzeile.map(() => ({ geloescht: false, onehot: false, ordinal: null, skalierung: 'original' })) };
+}
+function ordinaleWerte(werte, reihenfolge) {
+  if (!Array.isArray(reihenfolge) || !reihenfolge.length || new Set(reihenfolge).size !== reihenfolge.length) {
+    throw new Error('Jede Kategorie muss genau einmal in der Reihenfolge vorkommen.');
+  }
+  const zuordnung = new Map(reihenfolge.map((wert, rang) => [wert, rang]));
+  return werte.map(wert => {
+    if (!zuordnung.has(wert)) throw new Error(`Keine ordinale Zuordnung für „${wert}“ vorhanden.`);
+    return zuordnung.get(wert);
+  });
+}
+function aktiveDaten(daten, cfg) {
+  const entfernt = new Set(cfg.entfernteZeilen || []);
+  const zeilenIds = daten.zeilen.map((_, i) => i).filter(i => !entfernt.has(i));
+  return { ...daten, zeilen: zeilenIds.map(i => daten.zeilen[i]), zeilenIds };
+}
+function numerischeWerte(daten, index) {
+  const werte = daten.zeilen.map(z => textZuZahl(z[index], daten.format));
+  return werte.length && werte.every(x => x !== null) ? werte : null;
+}
+function baueErgebnis(daten, konfiguration) {
+  if (konfiguration.verarbeitung) return wendeVerarbeitungAn(aktiveDaten(daten, konfiguration), konfiguration.verarbeitung);
+  const original = daten;
+  daten = aktiveDaten(daten, konfiguration);
+  const spalten = [], namen = new Set();
+  function hinzufuegen(name, werte, quelle, target) {
+    const basis = name.trim() || `Spalte_${quelle + 1}`;
+    let eindeutig = basis, nummer = 2;
+    while (namen.has(eindeutig)) eindeutig = `${basis}_${nummer++}`;
+    namen.add(eindeutig);
+    spalten.push({ name: eindeutig, werte, quelle, target });
+  }
+  // Target immer am Ende, auch wenn es in mehrere Dummy-Spalten aufgeteilt wird.
+  const reihenfolge = daten.kopfzeile.map((_, i) => i).filter(i => i !== konfiguration.target);
+  if (konfiguration.target !== null) reihenfolge.push(konfiguration.target);
+  for (const i of reihenfolge) {
+    const cfg = konfiguration.spalten[i];
+    if (cfg.geloescht) continue;
+    const name = daten.kopfzeile[i], target = i === konfiguration.target;
+    const roh = daten.zeilen.map(z => z[i]);
+    if (cfg.ordinal) {
+      // Auch entfernte Zeilen prüfen: Wiederherstellung darf die Zuordnung nicht verändern.
+      ordinaleWerte(original.zeilen.map(z => z[i]), cfg.ordinal);
+      hinzufuegen(name, ordinaleWerte(roh, cfg.ordinal), i, target);
+    } else if (cfg.onehot) {
+      // Spaltenschema bleibt auch beim Entfernen der letzten Zeile einer Kategorie stabil.
+      for (const kategorie of new Set(original.zeilen.map(z => z[i]))) hinzufuegen(`${name}__${kategorie}`, roh.map(x => x === kategorie ? 1 : 0), i, target);
+    } else {
+      const zahlen = numerischeWerte(daten, i);
+      hinzufuegen(name, zahlen ? transformiere(zahlen, cfg.skalierung) : roh, i, target);
+    }
+  }
+  return { spalten, zeilenIds: daten.zeilenIds, kopfzeile: spalten.map(s => s.name), zeilen: daten.zeilen.map((_, i) => spalten.map(s => String(s.werte[i]))) };
+}
+function exportFehler(daten, cfg, ergebnis) {
+  const fehler = [];
+  if (!ergebnis.zeilen.length) fehler.push('Keine vollständigen Datenzeilen vorhanden.');
+  if (cfg.target === null || !cfg.spalten[cfg.target] || cfg.spalten[cfg.target].geloescht) fehler.push('Bitte eine vorhandene Target-Spalte auswählen.');
+  const features = ergebnis.spalten.filter(s => !s.target);
+  if (!features.length) fehler.push('Mindestens eine Feature-Spalte muss erhalten bleiben.');
+  const textspalten = features.filter(s => s.werte.some(x => typeof x !== 'number' || !Number.isFinite(x)));
+  if (textspalten.length) fehler.push(`Diese Features enthalten Text oder ungültige Zahlen: ${textspalten.map(s => s.name).join(', ')}. Bitte One-Hot-Encoding oder bei geordneten Kategorien ordinale Kodierung anwenden oder die Spalten löschen.`);
+  return fehler;
+}
+function exportiereCsv(daten, cfg) {
+  const ergebnis = baueErgebnis(daten, cfg);
+  const fehler = exportFehler(daten, cfg, ergebnis);
+  if (fehler.length) throw new Error(fehler.join(' '));
+  return schreibeCsv(ergebnis.kopfzeile, ergebnis.zeilen, 'international');
+}
+
+</script>
+<script>
+// Portables, versioniertes Verarbeitungsmodell; keine Zeilen, Zeilen-IDs oder Historie.
+function skalierungsParameter(werte, methode) {
+  // Einheitliches, überlaufsicheres JSON-Format: y = (x / basis - center) / divisor.
+  // standard: center = Mittelwert/basis, divisor = Standardabweichung/basis.
+  // minmax: center = Minimum/basis, divisor = (Maximum-Minimum)/basis.
+  // robust: center = Median/basis, divisor = (Q3-Q1)/basis.
+  const s = statistik(werte);
+  transformiere(werte, methode); // Gleiche Validierung wie in der interaktiven Verarbeitung.
+  const center = methode === 'standard' ? s.mittel : methode === 'minmax' ? s.min / s.basis : s.median / s.basis;
+  const divisor = methode === 'standard' ? s.sigma : methode === 'minmax' ? s.max / s.basis - center : s.iqrNorm;
+  return { basis: s.basis, center, divisor };
+}
+function erstelleVerarbeitung(daten, cfg) {
+  if (cfg.verarbeitung) return structuredClone(cfg.verarbeitung);
+  const ergebnis = baueErgebnis(daten, cfg);
+  const fehler = exportFehler(daten, cfg, ergebnis);
+  if (fehler.length) throw new Error(fehler.join(' '));
+  if (daten.kopfzeile.some(n => !n.trim()) || new Set(daten.kopfzeile).size !== daten.kopfzeile.length) throw new Error('Für eine wiederverwendbare Verarbeitung müssen die Spaltennamen eindeutig und nicht leer sein.');
+  const aktiv = aktiveDaten(daten, cfg);
+  const columns = daten.kopfzeile.map((name, i) => {
+    const s = cfg.spalten[i];
+    if (s.geloescht) return { name, role: 'drop' };
+    const column = { name, role: i === cfg.target ? 'target' : 'feature', type: 'number', operation: 'identity', output: ergebnis.spalten.filter(x => x.quelle === i).map(x => x.name) };
+    if (s.ordinal) { column.type = 'category'; column.operation = 'ordinal'; column.categories = [...s.ordinal]; column.unknown = 'error'; }
+    else if (s.onehot) { column.type = 'category'; column.operation = 'onehot'; column.categories = [...new Set(daten.zeilen.map(z => z[i]))]; column.unknown = 'error'; }
+    else {
+      const zahlen = numerischeWerte(aktiv, i);
+      column.type = zahlen ? 'number' : 'text';
+      if (s.skalierung !== 'original') { column.operation = s.skalierung; column.parameters = skalierungsParameter(zahlen, s.skalierung); }
+    }
+    return column;
+  });
+  return pruefeVerarbeitung({ format: 'csv-preprocessing', version: 1, state: 'fitted', missing: 'drop-row-v1', columns, output: ergebnis.kopfzeile });
+}
+function pruefeVerarbeitung(model) {
+  function pruefe(ok, text) { if (!ok) throw new Error('Ungültige Verarbeitung: ' + text); }
+  function objekt(x, keys) {
+    pruefe(x && typeof x === 'object' && !Array.isArray(x), 'Objekt erwartet.');
+    pruefe(Object.keys(x).every(k => keys.includes(k)), 'Unbekannte Felder sind nicht erlaubt.');
+  }
+  function strings(x) { return Array.isArray(x) && x.length > 0 && x.every(v => typeof v === 'string') && new Set(x).size === x.length; }
+  objekt(model, ['format','version','state','missing','columns','output']);
+  pruefe(model.format === 'csv-preprocessing' && model.version === 1 && model.state === 'fitted', 'Format oder Version wird nicht unterstützt.');
+  pruefe(model.missing === 'drop-row-v1', 'Unbekannte Bereinigungsregel.');
+  pruefe(Array.isArray(model.columns) && model.columns.length > 0, 'Spaltenschema fehlt.');
+  const names = new Set(), outputs = [], features = [], targets = [];
+  for (const c of model.columns) {
+    objekt(c, ['name','role','type','operation','output','categories','unknown','parameters']);
+    pruefe(typeof c.name === 'string' && c.name.trim() && !names.has(c.name), 'Spaltennamen müssen eindeutig und nicht leer sein.'); names.add(c.name);
+    pruefe(['drop','feature','target'].includes(c.role), 'Unbekannte Spaltenrolle.');
+    if (c.role === 'drop') { pruefe(Object.keys(c).length === 2, 'Gelöschte Spalten dürfen keine Parameter enthalten.'); continue; }
+    pruefe(['number','text','category'].includes(c.type), 'Unbekannter Datentyp.');
+    pruefe(['identity','onehot','ordinal','standard','minmax','robust'].includes(c.operation), 'Unbekannter Verarbeitungsschritt.');
+    pruefe(strings(c.output) && c.output.every(n => n.trim()), 'Ausgabespalten fehlen.');
+    if (['ordinal','onehot'].includes(c.operation)) {
+      pruefe(c.type === 'category' && strings(c.categories) && c.unknown === 'error' && !('parameters' in c), 'Ungültige Kategoriezuordnung.');
+      pruefe(c.output.length === (c.operation === 'onehot' ? c.categories.length : 1), 'Anzahl der Ausgabespalten passt nicht zur Kodierung.');
+    } else {
+      pruefe(c.type !== 'category' && c.output.length === 1 && !('categories' in c) && !('unknown' in c), 'Ungültige Spaltendefinition.');
+      pruefe(c.type !== 'text' || (c.role === 'target' && c.operation === 'identity'), 'Text ist nur als unverändertes Target erlaubt.');
+      if (c.operation !== 'identity') {
+        pruefe(c.type === 'number' && c.role === 'feature', 'Skalierung erfordert ein numerisches Feature.');
+        objekt(c.parameters, ['basis','center','divisor']);
+        pruefe(Object.keys(c.parameters).length === 3 && Object.values(c.parameters).every(Number.isFinite) && c.parameters.basis > 0 && c.parameters.divisor > 0, 'Ungültige Skalierungsparameter.');
+      } else pruefe(!('parameters' in c), 'Unerwartete Parameter.');
+    }
+    outputs.push(...c.output);
+    (c.role === 'target' ? targets : features).push(c);
+  }
+  pruefe(targets.length === 1 && features.length > 0, 'Ein Target und mindestens ein Feature sind erforderlich.');
+  const expected = [...features,...targets].flatMap(c => c.output);
+  pruefe(strings(model.output) && new Set(outputs).size === outputs.length && JSON.stringify(model.output) === JSON.stringify(expected), 'Ausgabereihenfolge ist ungültig.');
+  return structuredClone(model);
+}
+function wendeVerarbeitungAn(daten, model) {
+  model = pruefeVerarbeitung(model);
+  if (new Set(daten.kopfzeile).size !== daten.kopfzeile.length) throw new Error('Die CSV enthält doppelte Spaltennamen.');
+  const spalten = [];
+  for (const c of [...model.columns.filter(c => c.role === 'feature'), ...model.columns.filter(c => c.role === 'target')]) {
+    const index = daten.kopfzeile.indexOf(c.name);
+    if (index < 0) throw new Error(`Erforderliche Spalte fehlt: ${c.name}`);
+    const roh = daten.zeilen.map(z => z[index]);
+    let werte;
+    if (c.type === 'category') {
+      werte = ordinaleWerte(roh, c.categories); // Unbekannte Werte stoppen den Export.
+    } else if (c.type === 'number') {
+      werte = roh.map(x => textZuZahl(x, daten.format));
+      if (werte.some(x => x === null)) throw new Error(`„${c.name}“ muss ausschließlich endliche Zahlen enthalten.`);
+      if (c.parameters) {
+        const p = c.parameters;
+        werte = werte.map(x => (x / p.basis - p.center) / p.divisor);
+        if (werte.some(x => !Number.isFinite(x))) throw new Error(`Zahlenbereich bei „${c.name}“ überschritten.`);
+      }
+    } else werte = roh;
+    c.output.forEach((name, rang) => spalten.push({ name, quelle: index, target: c.role === 'target', werte: c.operation === 'onehot' ? werte.map(x => x === rang ? 1 : 0) : werte }));
+  }
+  return { spalten, kopfzeile: [...model.output], zeilenIds: daten.zeilenIds || daten.zeilen.map((_,i) => i), zeilen: daten.zeilen.map((_,i) => spalten.map(s => String(s.werte[i]))) };
+}
+function konfigurationAusVerarbeitung(daten, model) {
+  model = pruefeVerarbeitung(model);
+  const cfg = neueKonfiguration(daten);
+  cfg.verarbeitung = model;
+  cfg.target = daten.kopfzeile.indexOf(model.columns.find(c => c.role === 'target').name);
+  cfg.spalten.forEach((s,i) => { s.geloescht = !model.columns.some(c => c.name === daten.kopfzeile[i] && c.role !== 'drop'); });
+  wendeVerarbeitungAn(daten, model); // Erst nach erfolgreicher Prüfung übernehmen.
+  return cfg;
+}
+
+</script>
+<script>
+// DOM ausschließlich über textContent: CSV-Inhalte werden nie als HTML ausgeführt.
+const zustand = { daten: null, cfg: null, historie: [], dateiname: '', importVersion: 0, seite: 0, ordinalEntwurf: null, sortierung: null };
+const el = id => document.getElementById(id);
+let jsonVersion = 0;
+function element(tag, text, klasse) {
+  const node = document.createElement(tag);
+  if (text !== undefined) node.textContent = text;
+  if (klasse) node.className = klasse;
+  return node;
+}
+function button(text, aktion, klasse) {
+  const node = element('button', text, klasse);
+  node.type = 'button'; node.addEventListener('click', aktion); return node;
+}
+function meldung(text) { el('fehler').textContent = text; el('fehler').hidden = !text; }
+function aendere(aktion) {
+  const vorher = structuredClone(zustand.cfg);
+  try {
+    aktion(zustand.cfg);
+    baueErgebnis(zustand.daten, zustand.cfg); // Auch vor dem Commit auf ungültige Skalierung prüfen.
+    zustand.historie.push(vorher);
+    zustand.ordinalEntwurf = null;
+    meldung(''); render();
+  } catch (error) { zustand.cfg = vorher; render(); meldung(error.message); }
+}
+function auswahl(optionen, wert, beschriftung, callback) {
+  const select = element('select'); select.setAttribute('aria-label', beschriftung);
+  for (const [value, text] of optionen) {
+    const option = element('option', text); option.value = value; select.append(option);
+  }
+  select.value = wert;
+  select.addEventListener('change', () => callback(select.value));
+  return select;
+}
+el('dateiauswahl').addEventListener('change', async event => {
+  const version = ++zustand.importVersion;
+  jsonVersion++; el('jsonauswahl').value = '';
+  const datei = event.target.files[0];
+  zustand.daten = null; zustand.cfg = null; zustand.historie = []; zustand.seite = 0;
+  zustand.sortierung = null;
+  zustand.ordinalEntwurf = null; el('ordinaleditor').hidden = true;
+  el('arbeitsbereich').hidden = true; el('importstatus').replaceChildren(); meldung('');
+  if (!datei) return;
+  try {
+    const text = await datei.text();
+    if (version !== zustand.importVersion) return;
+    const daten = bereinigeImport(leseCsv(text));
+    const status = el('importstatus');
+    status.append(element('p', `${datei.name}: ${daten.zeilen.length} vollständige Zeilen, ${daten.entfernt} unvollständige Zeilen.`, 'hinweis'));
+    status.append(element('p', 'Fehlend bedeutet: leere Zelle oder NA, N/A, NaN, NULL, None (unabhängig von Groß-/Kleinschreibung). Fehlende Felder am Zeilenende zählen ebenfalls. Vollständig leere Zeilen werden ignoriert.', 'leise'));
+    if (!daten.zeilen.length) { status.append(element('p', 'Keine vollständige Zeile übrig. Bitte eine andere Datei laden.', 'fehler')); return; }
+    const starten = () => {
+      zustand.daten = daten; zustand.cfg = neueKonfiguration(daten); zustand.dateiname = datei.name;
+      status.replaceChildren(element('p', `${datei.name} · ${daten.zeilen.length} Zeilen geladen · ${daten.entfernt} unvollständige Zeilen entfernt.`, 'hinweis'));
+      el('arbeitsbereich').hidden = false; render();
+    };
+    if (daten.entfernt) status.append(button(`Alle ${daten.entfernt} unvollständigen Zeilen entfernen und fortfahren`, starten));
+    else starten();
+  } catch (error) { if (version === zustand.importVersion) meldung(error.message); }
+});
+el('target').addEventListener('change', event => aendere(cfg => {
+  cfg.target = event.target.value === '' ? null : Number(event.target.value);
+  if (cfg.target !== null) cfg.spalten[cfg.target].skalierung = 'original';
+}));
+el('undo').addEventListener('click', () => {
+  if (!zustand.historie.length) return;
+  zustand.cfg = zustand.historie.pop(); zustand.ordinalEntwurf = null; meldung(''); render();
+});
+function spaltenAktion(i, aktion) {
+  if (!aktion) return;
+  if (aktion === 'ordinal') { oeffneOrdinalEditor(i); return; }
+  aendere(cfg => {
+    const spalte = cfg.spalten[i];
+    if (aktion === 'loeschen') { spalte.geloescht = true; if (cfg.target === i) cfg.target = null; }
+    if (aktion === 'onehot') { spalte.onehot = true; spalte.ordinal = null; spalte.skalierung = 'original'; }
+    if (aktion === 'original') { spalte.onehot = false; spalte.ordinal = null; spalte.skalierung = 'original'; }
+    if (['standard', 'minmax', 'robust'].includes(aktion)) spalte.skalierung = aktion;
+  });
+}
+function oeffneOrdinalEditor(i) {
+  const kategorien = [...new Set(zustand.daten.zeilen.map(z => z[i]))];
+  const bekannt = ['bad', 'ok', 'good'];
+  const istBekannt = kategorien.length === 3 && bekannt.every(k => kategorien.includes(k));
+  zustand.ordinalEntwurf = {
+    spalte: i,
+    reihenfolge: [...(zustand.cfg.spalten[i].ordinal || (istBekannt ? bekannt : kategorien))],
+    hinweis: istBekannt ? 'Vorschlag: bad < ok < good. Bitte fachlich prüfen und bestätigen.' : 'Die anfängliche Reihenfolge folgt dem Auftreten in der Datei. Bitte fachlich ordnen, nicht alphabetisch interpretieren.'
+  };
+  render();
+  el('ordinaleditor').scrollIntoView?.({ block: 'nearest', behavior: 'smooth' });
+}
+function renderOrdinalEditor() {
+  const bereich = el('ordinaleditor'), entwurf = zustand.ordinalEntwurf;
+  bereich.replaceChildren(); bereich.hidden = !entwurf;
+  if (!entwurf) return;
+  bereich.append(element('h3', `Ordinal kodieren: ${zustand.daten.kopfzeile[entwurf.spalte]}`));
+  bereich.append(element('p', entwurf.hinweis));
+  bereich.append(element('p', 'Von niedrig nach hoch sortieren. Erst „Reihenfolge bestätigen“ ersetzt die Werte. Alle Kategorien der bereinigten Importdatei bleiben enthalten, auch aus inzwischen entfernten Zeilen.'));
+  bereich.append(element('p', 'Rangzahlen drücken eine Reihenfolge aus, aber keine gesicherten gleichen Abstände. Manche Modelle behandeln die Abstände trotzdem als gleich. One-Hot bleibt eine Alternative. Rangwerte werden hier nicht skaliert.', 'warnung'));
+  const liste = element('ol', undefined, 'ordinal-liste');
+  entwurf.reihenfolge.forEach((kategorie, rang) => {
+    const item = element('li');
+    item.append(element('span', `${JSON.stringify(kategorie)} → ${rang}`));
+    function verschiebe(delta) {
+      const ziel = rang + delta;
+      [entwurf.reihenfolge[rang], entwurf.reihenfolge[ziel]] = [entwurf.reihenfolge[ziel], entwurf.reihenfolge[rang]];
+      renderOrdinalEditor();
+    }
+    const runter = button('Niedriger einstufen', () => verschiebe(-1), 'sekundaer');
+    runter.setAttribute('aria-label', `${kategorie}: niedriger einstufen`); runter.disabled = rang === 0;
+    const hoch = button('Höher einstufen', () => verschiebe(1), 'sekundaer');
+    hoch.setAttribute('aria-label', `${kategorie}: höher einstufen`); hoch.disabled = rang === entwurf.reihenfolge.length - 1;
+    item.append(runter, hoch); liste.append(item);
+  });
+  bereich.append(liste, button('Reihenfolge bestätigen', () => aendere(cfg => {
+    const s = cfg.spalten[entwurf.spalte];
+    s.ordinal = [...entwurf.reihenfolge]; s.onehot = false; s.skalierung = 'original';
+  })), button('Abbrechen', () => { zustand.ordinalEntwurf = null; render(); }, 'sekundaer'));
+}
+function zeileLoeschen(id) {
+  const zurueckgesetzt = [];
+  aendere(cfg => {
+    if (cfg.entfernteZeilen.includes(id)) return;
+    cfg.entfernteZeilen.push(id);
+    const daten = aktiveDaten(zustand.daten, cfg);
+    cfg.spalten.forEach((s, i) => {
+      if (s.skalierung === 'original') return;
+      const zahlen = numerischeWerte(daten, i);
+      try {
+        if (!zahlen) throw new Error('Keine Werte');
+        transformiere(zahlen, s.skalierung);
+      } catch {
+        s.skalierung = 'original'; zurueckgesetzt.push(daten.kopfzeile[i]);
+      }
+    });
+  });
+  if (zurueckgesetzt.length) meldung(`Skalierung zurückgesetzt, da nach dem Löschen keine ausreichende Streuung mehr vorliegt: ${zurueckgesetzt.join(', ')}. Rückgängig stellt Zeile und Skalierung wieder her.`);
+}
+function sortiereNach(spalte) {
+  const alt = zustand.sortierung;
+  const gleich = alt && alt.name === spalte.name && alt.quelle === spalte.quelle;
+  zustand.sortierung = gleich && alt.richtung === -1 ? null : {
+    name: spalte.name, quelle: spalte.quelle, richtung: gleich ? -1 : 1
+  };
+  zustand.seite = 0;
+  render();
+}
+function render() {
+  const { cfg } = zustand;
+  const fest = !!cfg.verarbeitung;
+  const daten = aktiveDaten(zustand.daten, cfg);
+  const ergebnis = baueErgebnis(zustand.daten, cfg);
+  const sortierspalte = ergebnis.spalten.find(s => s.name === zustand.sortierung?.name && s.quelle === zustand.sortierung?.quelle);
+  if (!sortierspalte) zustand.sortierung = null;
+  // Nur Zeilenindizes sortieren: Originaldaten, Export und Löschzuordnung bleiben erhalten.
+  const ansicht = ergebnis.zeilen.map((_, i) => i);
+  if (sortierspalte) {
+    const richtung = zustand.sortierung.richtung;
+    ansicht.sort((a, b) => {
+      const x = sortierspalte.werte[a], y = sortierspalte.werte[b];
+      const vergleich = typeof x === 'number' && typeof y === 'number'
+        ? (x < y ? -1 : x > y ? 1 : 0)
+        : String(x).localeCompare(String(y), 'de', { numeric: true });
+      return vergleich * richtung || a - b;
+    });
+  }
+  renderOrdinalEditor();
+  el('undo').disabled = !zustand.historie.length;
+  const target = el('target'); target.replaceChildren();
+  target.disabled = fest;
+  el('modellstatus').textContent = fest ? 'Anwendungsmodus: gespeicherte Parameter und Kategorien sind fest. Es wird nichts aus dieser Datei neu gelernt.' : 'Trainingsmodus: Parameter werden aus den aktuell verbleibenden Zeilen dieser Datei bestimmt.';
+  el('modellreset').hidden = !fest;
+  const placeholder = element('option', 'Bitte Target auswählen'); placeholder.value = ''; target.append(placeholder);
+  daten.kopfzeile.forEach((name, i) => {
+    if (cfg.spalten[i].geloescht) return;
+    const option = element('option', `${i + 1} · ${name || '(ohne Namen)'}`); option.value = i; target.append(option);
+  });
+  target.value = cfg.target === null ? '' : String(cfg.target);
+  const seiten = Math.max(1, Math.ceil(ergebnis.zeilen.length / 50));
+  zustand.seite = Math.min(zustand.seite, seiten - 1);
+  const start = zustand.seite * 50;
+  el('datenstatus').textContent = `${daten.zeilen.length} Zeilen · ${cfg.entfernteZeilen.length} einzeln entfernt · ${ergebnis.spalten.length} Ausgabespalten · Seite ${zustand.seite + 1} von ${seiten}`;
+  const navigation = el('seitennavigation');
+  const vorher = button('Vorherige 50 Zeilen', () => { zustand.seite--; render(); }, 'sekundaer');
+  vorher.disabled = zustand.seite === 0;
+  const weiter = button('Nächste 50 Zeilen', () => { zustand.seite++; render(); }, 'sekundaer');
+  weiter.disabled = zustand.seite === seiten - 1;
+  navigation.replaceChildren(vorher, weiter);
+  const tabelle = element('table'), thead = element('thead'), kopf = element('tr');
+  const zeilenkopf = element('th', 'Datenzeile'); zeilenkopf.scope = 'col'; kopf.append(zeilenkopf);
+  for (const spalte of ergebnis.spalten) {
+    const i = spalte.quelle, config = cfg.spalten[i];
+    const th = element('th'); th.scope = 'col';
+    const aktiv = spalte === sortierspalte;
+    const richtung = aktiv ? zustand.sortierung.richtung : 0;
+    th.setAttribute('aria-sort', richtung === 1 ? 'ascending' : richtung === -1 ? 'descending' : 'none');
+    const sortierknopf = button(`${spalte.name} ${richtung === 1 ? '↑' : richtung === -1 ? '↓' : '↕'}`, () => sortiereNach(spalte), 'sortierknopf');
+    sortierknopf.setAttribute('aria-label', `${spalte.name}: ${richtung === 1 ? 'absteigend sortieren' : richtung === -1 ? 'Originalreihenfolge wiederherstellen' : 'aufsteigend sortieren'}`);
+    th.append(sortierknopf, element('small', spalte.target ? 'TARGET' : 'FEATURE', 'badge'));
+    const optionen = [['', 'Spaltenaktion …'], ['loeschen', config.onehot ? 'Gesamte One-Hot-Gruppe löschen' : 'Spalte löschen']];
+    if (!config.onehot) optionen.push(['onehot', 'One-Hot-Encoding']);
+    optionen.push(['ordinal', config.ordinal ? 'Ordinale Reihenfolge bearbeiten' : 'Ordinal kodieren …']);
+    if (numerischeWerte(daten, i) && !config.onehot && !config.ordinal && !spalte.target) {
+      optionen.push(['standard', METHODEN.standard], ['minmax', METHODEN.minmax], ['robust', METHODEN.robust]);
+    }
+    if (config.onehot || config.ordinal || config.skalierung !== 'original') optionen.push(['original', 'Originalwerte wiederherstellen']);
+    if (!fest) th.append(auswahl(optionen, '', `Aktion für ${spalte.name}`, wert => spaltenAktion(i, wert)));
+    else {
+      const definition = cfg.verarbeitung.columns.find(c => c.name === daten.kopfzeile[i]);
+      th.append(element('small', `Feste Verarbeitung: ${definition.operation}`, 'leise'));
+      if (definition.operation === 'ordinal') th.append(element('small', definition.categories.map((k, rang) => `${JSON.stringify(k)} → ${rang}`).join('; '), 'leise'));
+    }
+    if (config.ordinal) th.append(element('small', 'Ordinal: ' + config.ordinal.map((k, rang) => `${JSON.stringify(k)} → ${rang}`).join('; '), 'leise'));
+    else if (config.onehot) th.append(element('small', `Gruppe: ${daten.kopfzeile[i]}`, 'leise'));
+    else if (config.skalierung !== 'original') th.append(element('small', METHODEN[config.skalierung], 'leise'));
+    kopf.append(th);
+  }
+  thead.append(kopf); tabelle.append(thead);
+  const tbody = element('tbody');
+  for (const zeilenindex of ansicht.slice(start, start + 50)) {
+    const zeile = ergebnis.zeilen[zeilenindex];
+    const tr = element('tr');
+    const id = ergebnis.zeilenIds[zeilenindex];
+    const aktion = element('td');
+    aktion.append(element('span', String(id + 1)), button(`Zeile ${id + 1} löschen`, () => zeileLoeschen(id), 'sekundaer'));
+    tr.append(aktion);
+    zeile.forEach(wert => tr.append(element('td', wert))); tbody.append(tr);
+  }
+  tabelle.append(tbody); el('tabelle').replaceChildren(tabelle);
+  const geloescht = el('geloescht'); geloescht.replaceChildren();
+  cfg.spalten.forEach((s, i) => {
+    if (s.geloescht && !fest) geloescht.append(button(`„${daten.kopfzeile[i]}“ wiederherstellen`, () => aendere(c => { c.spalten[i].geloescht = false; }), 'sekundaer'));
+  });
+  const vorschlaege = el('vorschlaege'); vorschlaege.replaceChildren();
+  cfg.spalten.forEach((s, i) => {
+    const werte = numerischeWerte(daten, i);
+    if (fest || s.geloescht || s.onehot || s.ordinal || i === cfg.target || !werte) return;
+    const vorschlag = empfehlung(daten.kopfzeile[i], werte);
+    const karte = element('article', undefined, 'karte');
+    karte.append(element('h3', daten.kopfzeile[i]), element('strong', `Vorschlag: ${METHODEN[vorschlag.methode]}`), element('p', vorschlag.grund));
+    karte.append(auswahl(Object.entries(METHODEN), s.skalierung, `Skalierung für ${daten.kopfzeile[i]}`, wert => aendere(c => { c.spalten[i].skalierung = wert; })));
+    if (vorschlag.methode !== 'original' && vorschlag.methode !== s.skalierung) karte.append(button('Vorschlag anwenden', () => aendere(c => { c.spalten[i].skalierung = vorschlag.methode; })));
+    if (s.skalierung !== 'original') karte.append(button('Skalierung rückgängig', () => aendere(c => { c.spalten[i].skalierung = 'original'; }), 'sekundaer'));
+    const formeln = { original: 'Originalwerte bleiben erhalten.', standard: '(x − Mittelwert) / Standardabweichung (Division durch n)', minmax: '(x − Minimum) / (Maximum − Minimum)', robust: '(x − Median) / (Q3 − Q1), Quartile linear interpoliert' };
+    karte.append(element('p', `Aktuell: ${formeln[s.skalierung]}`, 'leise')); vorschlaege.append(karte);
+  });
+  if (!vorschlaege.childElementCount) vorschlaege.append(element('p', fest ? 'Die gespeicherten Skalierungsparameter werden unverändert angewendet. Min-Max-Werte können bei neuen Daten außerhalb von [0, 1] liegen.' : 'Keine unkodierten numerischen Feature-Spalten vorhanden.'));
+  const fehler = exportFehler(daten, cfg, ergebnis);
+  el('exportstatus').replaceChildren(...fehler.map(text => element('p', text, 'warnung')));
+  if (!fehler.length) {
+    const targets = ergebnis.spalten.filter(s => s.target).map(s => s.name).join(', ');
+    el('exportstatus').append(element('p', `Export bereit: ${ergebnis.spalten.filter(s => !s.target).length} numerische Features. Target: ${targets}.`, 'hinweis'));
+  }
+  el('speichern').disabled = !!fehler.length;
+  el('jsonspeichern').disabled = !!fehler.length;
+}
+function herunterladen(text, suffix, type) {
+  const url = URL.createObjectURL(new Blob([text], { type }));
+  const link = element('a'); link.href = url; link.download = zustand.dateiname.replace(/\.csv$/i, '') + suffix;
+  document.body.append(link); link.click(); link.remove(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+el('jsonspeichern').addEventListener('click', () => {
+  try {
+    const model = erstelleVerarbeitung(zustand.daten, zustand.cfg);
+    herunterladen(JSON.stringify(model, null, 2) + '\n', '_preprocessing.json', 'application/json;charset=utf-8');
+    meldung('');
+  } catch (error) { meldung(error.message); }
+});
+el('jsonauswahl').addEventListener('change', async event => {
+  const datei = event.target.files[0], version = ++jsonVersion, importVersion = zustand.importVersion;
+  if (!datei || !zustand.daten) return;
+  try {
+    const text = await datei.text();
+    if (version !== jsonVersion || importVersion !== zustand.importVersion) return;
+    const model = pruefeVerarbeitung(JSON.parse(text.replace(/^\uFEFF/, '')));
+    const daten = aktiveDaten(zustand.daten, zustand.cfg);
+    const neu = konfigurationAusVerarbeitung(daten, model);
+    // Lokale Zeilenauswahl bleibt erhalten, wird aber nie aus JSON gelesen.
+    neu.entfernteZeilen = [...zustand.cfg.entfernteZeilen];
+    aendere(cfg => { Object.keys(cfg).forEach(k => delete cfg[k]); Object.assign(cfg, neu); });
+  } catch (error) { if (version === jsonVersion && importVersion === zustand.importVersion) meldung(error.message); }
+  finally { if (version === jsonVersion) el('jsonauswahl').value = ''; }
+});
+el('modellreset').addEventListener('click', () => {
+  jsonVersion++;
+  aendere(cfg => {
+    const neu = neueKonfiguration(zustand.daten); neu.entfernteZeilen = [...cfg.entfernteZeilen];
+    Object.keys(cfg).forEach(k => delete cfg[k]); Object.assign(cfg, neu);
+  });
+});
+el('speichern').addEventListener('click', () => {
+  try {
+    const text = exportiereCsv(zustand.daten, zustand.cfg);
+    herunterladen(text, '_preprocessed.csv', 'text/csv;charset=utf-8');
+  } catch (error) { meldung(error.message); }
+});
+
+</script>
+</body>
+</html>

@@ -1,0 +1,598 @@
+<!DOCTYPE html>
+<html lang="de" data-thema="handout-gruen" style="--zoom:1.4;--breite-override:1480px">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Maschinelles Lernen im Unterricht: Moderne Praxisbeispiele</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css"
+      onerror="this.onerror=null;this.href='./vendor/katex/katex.min.css';">
+<style>
+*, *::before, *::after { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+  background: var(--arbeit-bg, #e4e7eb);
+  padding: var(--arbeit-innen, 26px);
+  padding-bottom: 60px;
+}
+
+/* ==========================================================================
+   Stile (Themes) — steuern ausschließlich das Dokument, nicht die App.
+   Dieser Block wird beim HTML-Export mitgesichert.
+   ========================================================================== */
+:root {
+  --zoom: 1;
+  --dok-violett: #7e22ce;        /* Frontmatter und Seitenumbrüche */
+  --mermaid-massstab: 1;         /* Diagrammgröße relativ zur Mermaid-Eigengröße */
+  --mermaid-mindest: .8;         /* stärker wird nicht verkleinert — dann wird gescrollt */
+}
+
+/* -- Handout /blau: die Word-Vorlage als Bildschirm-Entsprechung ---------- */
+html[data-thema="handout-blau"] {
+  --arbeit-bg:  #e4e7eb;
+  --dok-bg:     #ffffff;
+  --dok-fg:     #14202b;
+  --dok-akzent: #0969DA;
+  --dok-leise:  #5a6b7b;
+  --dok-linie:  #dbe1e8;
+  --dok-schrift: Arial, "Helvetica Neue", sans-serif;
+  --dok-code-schrift: Consolas, "Courier New", monospace;
+  --dok-fs: 11.2pt; --dok-lh: 1.55;
+  --dok-breite: 21cm;
+  --dok-innen: 2.4cm 2.5cm 2.6cm;
+  --dok-code-bg: #f5f7fa;
+  --dok-tab-kopf: #eef3f9;
+}
+/* -- Handout /grün: gleiche Struktur, eigener Farbklang ------------------- */
+html[data-thema="handout-gruen"] {
+  --arbeit-bg:  #e6eae4;
+  --dok-bg:     #fffefa;
+  --dok-fg:     #17241d;
+  --dok-akzent: #0f7a4f;
+  --dok-leise:  #55685e;
+  --dok-linie:  #dae2dc;
+  --dok-schrift: Arial, "Helvetica Neue", sans-serif;
+  --dok-code-schrift: Consolas, "Courier New", monospace;
+  --dok-fs: 11.2pt; --dok-lh: 1.55;
+  --dok-breite: 21cm;
+  --dok-innen: 2.4cm 2.5cm 2.6cm;
+  --dok-code-bg: #f4f8f5;
+  --dok-tab-kopf: #edf5f0;
+}
+/* -- Beamer: Projektion, hoher Kontrast, große Schrift -------------------- */
+html[data-thema="beamer"] {
+  --arbeit-bg:  #0d1319;
+  --dok-bg:     #141c24;
+  --dok-fg:     #e8eef4;
+  --dok-akzent: #4da3ff;
+  --dok-leise:  #93a4b4;
+  --dok-linie:  #2b3947;
+  --dok-schrift: "Segoe UI", Arial, sans-serif;
+  --dok-code-schrift: Consolas, "Courier New", monospace;
+  --dok-fs: 17pt; --dok-lh: 1.6;
+  --dok-breite: 30cm;
+  --dok-innen: 2cm 2.4cm 3cm;
+  --dok-code-bg: #0d151d;
+  --dok-tab-kopf: #1b2733;
+  --dok-schatten: none;
+  --dok-radius: 6px;
+  --dok-violett: #d8a5ff;
+  --mermaid-massstab: 1.35;
+}
+/* -- Vollbreite: randlos, nutzt die ganze Fensterbreite ------------------- */
+html[data-thema="voll"] {
+  --arbeit-bg:  #ffffff;
+  --dok-bg:     #ffffff;
+  --dok-fg:     #16202a;
+  --dok-akzent: #0969DA;
+  --dok-leise:  #5a6b7b;
+  --dok-linie:  #e0e5ea;
+  --dok-schrift: "Segoe UI", Arial, sans-serif;
+  --dok-code-schrift: Consolas, "Courier New", monospace;
+  --dok-fs: 11.5pt; --dok-lh: 1.6;
+  --dok-breite: 100%;
+  --dok-innen: 22px 30px 80px;
+  --dok-code-bg: #f6f8fa;
+  --dok-tab-kopf: #f2f5f8;
+  --dok-schatten: none;
+  --dok-radius: 0;
+  --arbeit-innen: 0;
+}
+/* -- GitHub: vertraute Vorschau, betont neutral --------------------------- */
+html[data-thema="github"] {
+  --arbeit-bg:  #f0f2f5;
+  --dok-bg:     #ffffff;
+  --dok-fg:     #1f2328;
+  --dok-akzent: #0969DA;
+  --dok-leise:  #656d76;
+  --dok-linie:  #d1d9e0;
+  --dok-schrift: -apple-system, "Segoe UI", "Noto Sans", Arial, sans-serif;
+  --dok-code-schrift: ui-monospace, Consolas, monospace;
+  --dok-fs: 12pt; --dok-lh: 1.6;
+  --dok-breite: 22cm;
+  --dok-innen: 2cm 2.2cm 3cm;
+  --dok-code-bg: #f6f8fa;
+  --dok-tab-kopf: #f6f8fa;
+  --dok-radius: 6px;
+  --dok-rahmen: 1px solid #d1d9e0;
+  --dok-schatten: none;
+}
+
+/* ==========================================================================
+   Blatt und Dokumentsatz
+   ========================================================================== */
+.blatt {
+  margin: 0 auto;
+  max-width: var(--breite-override, var(--dok-breite, 21cm));
+  background: var(--dok-bg, #fff);
+  color: var(--dok-fg, #14202b);
+  padding: var(--dok-innen, 2.4cm 2.5cm 2.6cm);
+  box-shadow: var(--dok-schatten, 0 1px 3px rgba(15,30,50,.14), 0 12px 32px rgba(15,30,50,.10));
+  border-radius: var(--dok-radius, 3px);
+  border: var(--dok-rahmen, none);
+}
+
+.dokument {
+  font-family: var(--dok-schrift);
+  font-size: calc(var(--dok-fs) * var(--zoom, 1));
+  line-height: var(--dok-lh);
+  color: var(--dok-fg);
+  overflow-wrap: break-word;
+}
+.dokument > :first-child { margin-top: 0; }
+.dokument p { margin: 0 0 .85em; }
+
+.dokument h1, .dokument h2, .dokument h3,
+.dokument h4, .dokument h5, .dokument h6 {
+  font-family: var(--dok-schrift);
+  line-height: 1.25; margin: 1.6em 0 .5em;
+  scroll-margin-top: 20px; break-after: avoid; page-break-after: avoid;
+}
+.dokument h1 {
+  font-size: 1.9em; color: var(--dok-akzent);
+  margin-top: 0; padding-bottom: .28em;
+  border-bottom: 2px solid var(--dok-akzent);
+}
+.dokument h2 {
+  font-size: 1.42em; color: var(--dok-akzent);
+  padding-bottom: .2em; border-bottom: 1px solid var(--dok-linie);
+}
+.dokument h3 { font-size: 1.16em; }
+.dokument h4 { font-size: 1.02em; color: var(--dok-leise); }
+
+/* GitHub setzt Überschriften neutral — deutlicher Unterschied zum Handout */
+html[data-thema="github"] .dokument h1,
+html[data-thema="github"] .dokument h2 {
+  color: var(--dok-fg); font-weight: 600;
+  border-bottom: 1px solid var(--dok-linie);
+}
+html[data-thema="github"] .dokument h1 { font-size: 2em; }
+html[data-thema="github"] .dokument h2 { font-size: 1.5em; }
+html[data-thema="voll"] .dokument h1 { font-size: 1.7em; }
+
+.dokument a { color: var(--dok-akzent); text-decoration: none; border-bottom: 1px solid currentColor; }
+.dokument a:hover { opacity: .78; }
+.dokument a.md-verweis { border-bottom-style: dashed; cursor: pointer; }
+.dokument a.fehlt { color: #b42318; border-bottom-style: dotted; }
+
+.dokument ul, .dokument ol { margin: 0 0 .9em; padding-left: 1.5em; }
+.dokument li { margin: .22em 0; }
+.dokument li > ul, .dokument li > ol { margin-bottom: .2em; }
+.dokument li.aufgabe { list-style: none; margin-left: -1.35em; }
+.dokument li.aufgabe input { margin-right: .5em; }
+
+.dokument hr { border: 0; border-top: 1px solid var(--dok-linie); margin: 1.8em 0; }
+
+.dokument blockquote {
+  margin: 1em 0; padding: .1em 1.1em;
+  border-left: 3px solid var(--dok-linie); color: var(--dok-leise);
+}
+
+/* -- Tabellen: breite Tabellen scrollen, statt rechts herauszulaufen ------ */
+.tabelle-huelle {
+  margin: 1.1em 0; max-width: 100%;
+  overflow-x: auto; overflow-y: hidden;
+  border-radius: 3px;
+}
+.tabelle-huelle table { margin: 0; }
+.tabelle-huelle.scrollt { box-shadow: inset -14px 0 12px -14px rgba(0,0,0,.28); }
+.dokument table {
+  border-collapse: collapse; width: 100%;
+  margin: 1.1em 0; font-size: .94em;
+  break-inside: avoid;
+}
+.dokument th, .dokument td {
+  border: 1px solid var(--dok-linie);
+  padding: .46em .7em; text-align: left; vertical-align: top;
+}
+.dokument th { background: var(--dok-tab-kopf); font-weight: 700; }
+
+/* -- Code ----------------------------------------------------------------- */
+.dokument code {
+  font-family: var(--dok-code-schrift); font-size: .88em;
+  background: var(--dok-code-bg);
+  border: 1px solid var(--dok-linie); border-radius: 3px;
+  padding: .08em .32em;
+}
+.dokument pre {
+  background: var(--dok-code-bg);
+  border: 1px solid var(--dok-linie); border-left: 3px solid var(--dok-akzent);
+  border-radius: 4px; padding: .8em 1em; margin: 1em 0;
+  overflow-x: auto; break-inside: avoid;
+}
+.dokument pre code { background: none; border: 0; padding: 0; font-size: .86em; line-height: 1.5; }
+.sprach-marke {
+  display: block; font-family: var(--dok-code-schrift);
+  font-size: .68em; letter-spacing: .09em; text-transform: uppercase;
+  color: var(--dok-leise); margin-bottom: .5em;
+}
+
+.hljs-keyword, .hljs-selector-tag, .hljs-literal, .hljs-built_in { color: #a2298c; }
+.hljs-string, .hljs-regexp, .hljs-attr { color: #0a7a44; }
+.hljs-number, .hljs-symbol { color: #b45309; }
+.hljs-comment, .hljs-quote { color: var(--dok-leise); font-style: italic; }
+.hljs-title, .hljs-function .hljs-title, .hljs-section { color: #0550ae; }
+.hljs-type, .hljs-class .hljs-title, .hljs-name { color: #0f766e; }
+.hljs-variable, .hljs-template-variable, .hljs-params { color: var(--dok-fg); }
+.hljs-meta, .hljs-doctag { color: #6b7280; }
+html[data-thema="beamer"] .hljs-keyword, html[data-thema="beamer"] .hljs-built_in,
+html[data-thema="beamer"] .hljs-literal, html[data-thema="beamer"] .hljs-selector-tag { color: #ff9ee0; }
+html[data-thema="beamer"] .hljs-string, html[data-thema="beamer"] .hljs-attr { color: #86efac; }
+html[data-thema="beamer"] .hljs-number { color: #fbbf24; }
+html[data-thema="beamer"] .hljs-title, html[data-thema="beamer"] .hljs-section { color: #7cc0ff; }
+html[data-thema="beamer"] .hljs-type, html[data-thema="beamer"] .hljs-name { color: #5eead4; }
+
+/* -- Abbildungen ---------------------------------------------------------- */
+.dokument img { max-width: 100%; height: auto; border-radius: 2px; }
+.dokument figure { margin: 1.3em 0; text-align: center; break-inside: avoid; }
+.dokument figure img { border: 1px solid var(--dok-linie); }
+.dokument figcaption { font-size: .84em; color: var(--dok-leise); margin-top: .55em; text-align: center; }
+.dokument figcaption .nummer { font-weight: 700; color: var(--dok-fg); }
+.bild-fehlt {
+  display: inline-block; padding: .7em 1em; text-align: left;
+  border: 1px dashed #d98b8b; border-radius: 4px;
+  background: #fdf3f3; color: #a83232; font-size: .85em;
+}
+html[data-thema="beamer"] .bild-fehlt { background: #2a1a1a; border-color: #7a4040; color: #ff9b9b; }
+
+/* -- Mermaid -------------------------------------------------------------- */
+/* Diagramme erscheinen in Mermaid-Eigengröße (mal Zoom und Stil-Maßstab),
+   passen sich schmaleren Blättern an, werden dabei aber höchstens auf
+   --mermaid-mindest verkleinert. Breitere Diagramme scrollen seitlich —
+   wie breite Tabellen —, statt unlesbar klein zu werden.
+   --mm-b (Eigenbreite aus der viewBox) setzt das Skript je Diagramm. */
+.mermaid-huelle {
+  margin: 1.3em 0; text-align: center; break-inside: avoid;
+  overflow-x: auto; overflow-y: hidden;
+}
+.mermaid { display: block; }
+.mermaid > svg {
+  --mm-soll: calc(var(--mm-b, 600px) * var(--zoom, 1) * var(--mermaid-massstab, 1));
+  display: block; margin: 0 auto;
+  width: min(100%, var(--mm-soll));
+  min-width: calc(var(--mm-soll) * var(--mermaid-mindest, .8));
+  max-width: none; height: auto;
+}
+.mermaid-fehler {
+  text-align: left; font-family: var(--dok-code-schrift); font-size: .8em;
+  border: 1px dashed #d98b8b; background: #fdf3f3; color: #a83232;
+  padding: .7em 1em; border-radius: 4px; white-space: pre-wrap;
+}
+
+/* -- Hinweisboxen (Hausstil) ---------------------------------------------- */
+.callout {
+  --box-farbe: var(--dok-akzent);
+  --box-flaeche: #f3f8ff;
+  margin: 1.15em 0; padding: .85em 1.1em .9em;
+  border: 1px solid var(--box-farbe);
+  border-left: 4px solid var(--box-farbe);
+  border-radius: 4px; background: var(--box-flaeche);
+  break-inside: avoid;
+}
+.callout > :last-child { margin-bottom: 0; }
+.callout-titel { font-weight: 700; color: var(--box-farbe); margin: 0 0 .4em; font-size: .95em; }
+.callout-konzept, .callout-hinweis, .callout-note { --box-farbe: #0969DA; --box-flaeche: #f2f8ff; }
+.callout-warnung, .callout-warning, .callout-caution { --box-farbe: #b45309; --box-flaeche: #fffaf0; }
+.callout-tipp, .callout-tip, .callout-faustregel { --box-farbe: #17803d; --box-flaeche: #f2fbf5; }
+.callout-prompt { --box-farbe: #4f46e5; --box-flaeche: #f5f4ff; }
+.callout-tool { --box-farbe: #0f766e; --box-flaeche: #f0fbfa; }
+.callout-merke, .callout-important { --box-farbe: #7e22ce; --box-flaeche: #faf5ff; }
+html[data-thema="handout-gruen"] .callout-konzept,
+html[data-thema="handout-gruen"] .callout-hinweis,
+html[data-thema="handout-gruen"] .callout-note { --box-farbe: #0f7a4f; --box-flaeche: #f1f9f4; }
+html[data-thema="beamer"] .callout { --box-flaeche: rgba(255,255,255,.05); }
+html[data-thema="beamer"] .callout-konzept, html[data-thema="beamer"] .callout-hinweis,
+html[data-thema="beamer"] .callout-note    { --box-farbe: #6cb6ff; }
+html[data-thema="beamer"] .callout-warnung, html[data-thema="beamer"] .callout-warning,
+html[data-thema="beamer"] .callout-caution { --box-farbe: #f5b544; }
+html[data-thema="beamer"] .callout-tipp, html[data-thema="beamer"] .callout-tip,
+html[data-thema="beamer"] .callout-faustregel { --box-farbe: #6ee7a8; }
+html[data-thema="beamer"] .callout-prompt  { --box-farbe: #a5a0ff; }
+html[data-thema="beamer"] .callout-tool    { --box-farbe: #5eead4; }
+html[data-thema="beamer"] .callout-merke, html[data-thema="beamer"] .callout-important { --box-farbe: #d8a5ff; }
+
+/* -- Kopfzeile aus dem Frontmatter ---------------------------------------- */
+.dok-kopf {
+  margin: 0 0 1.8em; padding-bottom: .9em;
+  border-bottom: 1px solid var(--dok-linie);
+  display: flex; justify-content: space-between; align-items: baseline;
+  gap: 1em; font-size: .82em; color: var(--dok-leise);
+}
+.dok-kopf .titel { font-weight: 700; color: var(--dok-fg); font-size: 1.06em; }
+
+/* -- Frontmatter-Felder (z. B. name/description von Skills) --------------- */
+.dok-frontmatter {
+  margin: 0 0 1.5em; color: var(--dok-violett); font-style: italic;
+  font-size: .92em; line-height: 1.5;
+}
+.dok-frontmatter .fm-feld { margin: .2em 0; white-space: pre-line; }
+.dok-frontmatter .fm-schluessel { font-weight: 700; }
+
+/* -- Seitenumbruch-Marken aus digitalisierten Büchern: <!-- Seitenumbruch --> -- */
+.seitenumbruch {
+  display: flex; align-items: center; gap: .8em; margin: 1.4em 0;
+  color: var(--dok-violett); font-style: italic; font-size: .85em;
+  break-inside: avoid;
+}
+.seitenumbruch::before, .seitenumbruch::after {
+  content: ""; flex: 1; border-top: 1px dashed currentColor; opacity: .55;
+}
+.seitenumbruch-inline { color: var(--dok-violett); font-style: italic; font-size: .85em; }
+
+/* -- Fußnoten ------------------------------------------------------------- */
+.dokument .footnotes {
+  margin-top: 2.4em; padding-top: .9em;
+  border-top: 1px solid var(--dok-linie);
+  font-size: .86em; color: var(--dok-leise);
+}
+.dokument .footnotes ol { padding-left: 1.3em; }
+.dokument .footnote-backref { border-bottom: none; }
+
+/* ==========================================================================
+   Druck (A4, unabhängig vom gewählten Bildschirmstil)
+   ========================================================================== */
+@page { size: A4; margin: 20mm 18mm 22mm; }
+@media print {
+  .blatt {
+    max-width: none; padding: 0; box-shadow: none;
+    border: none; border-radius: 0; background: #fff;
+  }
+  .dokument { color: #000; font-size: 11pt; }
+  .dokument a { color: #000; border-bottom: none; }
+  .tabelle-huelle { overflow: visible; box-shadow: none; }
+  .mermaid-huelle { overflow: visible; }
+  .mermaid > svg { min-width: 0; }
+  .dok-frontmatter, .seitenumbruch, .seitenumbruch-inline { color: #6b21a8; }
+  .dokument pre, .dokument table, .dokument figure,
+  .callout, .mermaid-huelle { break-inside: avoid; }
+  .dokument h1, .dokument h2, .dokument h3 { break-after: avoid; }
+}
+
+</style>
+</head>
+<body>
+<article class="blatt">
+<div class="dokument" id="dokument"><h1 data-zeile-von="0" id="maschinelles-lernen-im-unterricht-moderne-praxisbeispiele">Maschinelles Lernen im Unterricht: Moderne Praxisbeispiele</h1>
+<p data-zeile-von="2">Dieses Modul ersetzt veraltete Standardbeispiele (Berufsklischees, Coronatests) durch Szenarien aus der Lebenswelt von Schülerinnen, Schülern und Lehrkräften.</p>
+<hr data-zeile-von="4">
+<h2 data-zeile-von="6" id="teil-i-bedingte-wahrscheinlichkeit-praevalenzfehler-base-rat">Teil I: Bedingte Wahrscheinlichkeit &amp; Prävalenzfehler (<em>Base-Rate-Fallacy</em>)</h2>
+<p data-zeile-von="7"><strong>Szenario: E-Sport-Turnierspieler vs. Fußballverein (Merkmal: <em>Anime-Rucksack</em>)</strong></p>
+<h3 data-zeile-von="9" id="einstieg-an-der-tafel">Einstieg an der Tafel</h3>
+<blockquote data-zeile-von="10">
+<p data-zeile-von="10"><em>„Du fährst morgens im Bus und siehst eine Jugendliche mit einem auffälligen Anime-Rucksack. Was ist wahrscheinlicher: Spielt sie aktiv im E-Sport-Team oder ist sie Mitglied im lokalen Fußballverein?“</em></p>
+</blockquote>
+<p data-zeile-von="12">Fast alle tippen intuitiv auf <strong>E-Sport</strong>, weil das Klischee dort deutlich stärker zutrifft (<span class="mathe mathe-inline" data-tex="80\,\%"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>80</mn> <mi mathvariant="normal">%</mi></mrow><annotation encoding="application/x-tex">80\,\%</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height: 0.8056em; vertical-align: -0.0556em;"></span><span class="mord">80</span><span class="mspace" style="margin-right: 0.1667em;"></span><span class="mord">%</span></span></span></span></span> gegenüber <span class="mathe mathe-inline" data-tex="15\,\%"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>15</mn> <mi mathvariant="normal">%</mi></mrow><annotation encoding="application/x-tex">15\,\%</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height: 0.8056em; vertical-align: -0.0556em;"></span><span class="mord">15</span><span class="mspace" style="margin-right: 0.1667em;"></span><span class="mord">%</span></span></span></span></span>). Der Entscheidungsbaum zeigt jedoch den Einfluss der Basisrate (Prävalenz):</p>
+<svg viewBox="0 0 840 430" width="100%" style="max-width: 840px; height: auto; display: block; margin: 1.5rem auto;" xmlns="http://www.w3.org/2000/svg" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
+  <defs>
+    <marker id="arrow1" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#222222"></path>
+    </marker>
+  </defs>
+  <!-- Edges Level 0 -> Level 1 -->
+  <line x1="165" y1="215" x2="271" y2="107" stroke="#222222" stroke-width="1.8" marker-end="url(#arrow1)"></line>
+  <text x="208" y="146" font-size="11.5" fill="#111111" text-anchor="middle" transform="rotate(-45 208 146)">P(E-Sport) = 0,5 %</text>
+  <line x1="165" y1="215" x2="271" y2="323" stroke="#222222" stroke-width="1.8" marker-end="url(#arrow1)"></line>
+  <text x="208" y="286" font-size="11.5" fill="#111111" text-anchor="middle" transform="rotate(45 208 286)">P(Fußball) = 20 %</text>
+  <!-- Edges Level 1 -> Level 2 (Top) -->
+  <line x1="425" y1="105" x2="551" y2="46" stroke="#222222" stroke-width="1.8" marker-end="url(#arrow1)"></line>
+  <text x="485" y="64" font-size="11.5" fill="#111111" text-anchor="middle" transform="rotate(-25 485 64)">P(Anime) = 80 %</text>
+  <line x1="425" y1="105" x2="551" y2="164" stroke="#222222" stroke-width="1.8" marker-end="url(#arrow1)"></line>
+  <text x="485" y="152" font-size="11.5" fill="#111111" text-anchor="middle" transform="rotate(25 485 152)">P(!Anime) = 20 %</text>
+  <!-- Edges Level 1 -> Level 2 (Bottom) -->
+  <line x1="425" y1="325" x2="551" y2="266" stroke="#222222" stroke-width="1.8" marker-end="url(#arrow1)"></line>
+  <text x="485" y="284" font-size="11.5" fill="#111111" text-anchor="middle" transform="rotate(-25 485 284)">P(Anime) = 15 %</text>
+  <line x1="425" y1="325" x2="551" y2="384" stroke="#222222" stroke-width="1.8" marker-end="url(#arrow1)"></line>
+  <text x="485" y="372" font-size="11.5" fill="#111111" text-anchor="middle" transform="rotate(25 485 372)">P(!Anime) = 85 %</text>
+  <!-- Root Node -->
+  <rect x="15" y="188" width="150" height="26" fill="#cfe2f3" stroke="#333333" stroke-width="1.2"></rect>
+  <rect x="15" y="214" width="150" height="28" fill="#ffffff" stroke="#333333" stroke-width="1.2"></rect>
+  <text x="90" y="206" font-size="13.5" font-weight="bold" font-style="italic" fill="#111111" text-anchor="middle">100.000</text>
+  <text x="90" y="233" font-size="12.5" fill="#111111" text-anchor="middle">Jugendliche</text>
+  <!-- Level 1 Top -->
+  <rect x="275" y="78" width="150" height="26" fill="#cfe2f3" stroke="#333333" stroke-width="1.2"></rect>
+  <rect x="275" y="104" width="150" height="28" fill="#ffffff" stroke="#333333" stroke-width="1.2"></rect>
+  <text x="350" y="96" font-size="13.5" font-weight="bold" font-style="italic" fill="#111111" text-anchor="middle">500</text>
+  <text x="350" y="123" font-size="12.5" fill="#111111" text-anchor="middle">E-Sportler</text>
+  <!-- Level 1 Bottom -->
+  <rect x="275" y="298" width="150" height="26" fill="#cfe2f3" stroke="#333333" stroke-width="1.2"></rect>
+  <rect x="275" y="324" width="150" height="28" fill="#ffffff" stroke="#333333" stroke-width="1.2"></rect>
+  <text x="350" y="316" font-size="13.5" font-weight="bold" font-style="italic" fill="#111111" text-anchor="middle">20.000</text>
+  <text x="350" y="343" font-size="12.5" fill="#111111" text-anchor="middle">Fußballverein</text>
+  <!-- Level 2 Top-Top -->
+  <rect x="555" y="18" width="150" height="26" fill="#d9ead3" stroke="#333333" stroke-width="1.2"></rect>
+  <rect x="555" y="44" width="150" height="28" fill="#ffffff" stroke="#333333" stroke-width="1.2"></rect>
+  <text x="630" y="36" font-size="13.5" font-weight="bold" font-style="italic" fill="#111111" text-anchor="middle">400</text>
+  <text x="630" y="63" font-size="12.5" fill="#111111" text-anchor="middle">Anime (E-Sport)</text>
+  <!-- Level 2 Top-Bottom -->
+  <rect x="555" y="138" width="150" height="26" fill="#f4cccc" stroke="#333333" stroke-width="1.2"></rect>
+  <rect x="555" y="164" width="150" height="28" fill="#ffffff" stroke="#333333" stroke-width="1.2"></rect>
+  <text x="630" y="156" font-size="13.5" font-weight="bold" font-style="italic" fill="#111111" text-anchor="middle">100</text>
+  <text x="630" y="183" font-size="12.5" fill="#111111" text-anchor="middle">!Anime (E-Sport)</text>
+  <!-- Level 2 Bottom-Top -->
+  <rect x="555" y="238" width="150" height="26" fill="#d9ead3" stroke="#333333" stroke-width="1.2"></rect>
+  <rect x="555" y="264" width="150" height="28" fill="#ffffff" stroke="#333333" stroke-width="1.2"></rect>
+  <text x="630" y="256" font-size="13.5" font-weight="bold" font-style="italic" fill="#111111" text-anchor="middle">3.000</text>
+  <text x="630" y="283" font-size="12.5" fill="#111111" text-anchor="middle">Anime (Fußball)</text>
+  <!-- Level 2 Bottom-Bottom -->
+  <rect x="555" y="358" width="150" height="26" fill="#f4cccc" stroke="#333333" stroke-width="1.2"></rect>
+  <rect x="555" y="384" width="150" height="28" fill="#ffffff" stroke="#333333" stroke-width="1.2"></rect>
+  <text x="630" y="376" font-size="13.5" font-weight="bold" font-style="italic" fill="#111111" text-anchor="middle">17.000</text>
+  <text x="630" y="403" font-size="12.5" fill="#111111" text-anchor="middle">!Anime (Fußball)</text>
+</svg>
+<h3 data-zeile-von="72" id="leitfragen-mathematische-aufloesung">Leitfragen &amp; Mathematische Auflösung</h3>
+<ul data-zeile-von="73">
+<li data-zeile-von="73"><strong>Vorwärts-Wahrscheinlichkeit (Klischee):</strong> Wie groß ist die Wahrscheinlichkeit für einen Anime-Rucksack unter der Bedingung, dass die Person E-Sportler ist?<div class="mathe mathe-block" data-zeile-von="74" data-tex="P(\text{Anime} \mid \text{E-Sport}) = 80\,\% \quad \text{vs.} \quad P(\text{Anime} \mid \text{Fußball}) = 15\,\%"><span class="katex-display"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><mi>P</mi><mo stretchy="false">(</mo><mtext>Anime</mtext><mo>∣</mo><mtext>E-Sport</mtext><mo stretchy="false">)</mo><mo>=</mo><mn>80</mn> <mi mathvariant="normal">%</mi><mspace width="1em"></mspace><mtext>vs.</mtext><mspace width="1em"></mspace><mi>P</mi><mo stretchy="false">(</mo><mtext>Anime</mtext><mo>∣</mo><mtext>Fußball</mtext><mo stretchy="false">)</mo><mo>=</mo><mn>15</mn> <mi mathvariant="normal">%</mi></mrow><annotation encoding="application/x-tex">P(\text{Anime} \mid \text{E-Sport}) = 80\,\% \quad \text{vs.} \quad P(\text{Anime} \mid \text{Fußball}) = 15\,\%</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height: 1em; vertical-align: -0.25em;"></span><span class="mord mathnormal" style="margin-right: 0.1389em;">P</span><span class="mopen">(</span><span class="mord text"><span class="mord">Anime</span></span><span class="mspace" style="margin-right: 0.2778em;"></span><span class="mrel">∣</span><span class="mspace" style="margin-right: 0.2778em;"></span></span><span class="base"><span class="strut" style="height: 1em; vertical-align: -0.25em;"></span><span class="mord text"><span class="mord">E-Sport</span></span><span class="mclose">)</span><span class="mspace" style="margin-right: 0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right: 0.2778em;"></span></span><span class="base"><span class="strut" style="height: 1em; vertical-align: -0.25em;"></span><span class="mord">80</span><span class="mspace" style="margin-right: 0.1667em;"></span><span class="mord">%</span><span class="mspace" style="margin-right: 1em;"></span><span class="mord text"><span class="mord">vs.</span></span><span class="mspace" style="margin-right: 1em;"></span><span class="mord mathnormal" style="margin-right: 0.1389em;">P</span><span class="mopen">(</span><span class="mord text"><span class="mord">Anime</span></span><span class="mspace" style="margin-right: 0.2778em;"></span><span class="mrel">∣</span><span class="mspace" style="margin-right: 0.2778em;"></span></span><span class="base"><span class="strut" style="height: 1em; vertical-align: -0.25em;"></span><span class="mord text"><span class="mord">Fußball</span></span><span class="mclose">)</span><span class="mspace" style="margin-right: 0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right: 0.2778em;"></span></span><span class="base"><span class="strut" style="height: 0.8056em; vertical-align: -0.0556em;"></span><span class="mord">15</span><span class="mspace" style="margin-right: 0.1667em;"></span><span class="mord">%</span></span></span></span></span></div>
+</li>
+<li data-zeile-von="75"><strong>Rückwärts-Wahrscheinlichkeit (Diagnose):</strong> Wie hoch ist die Wahrscheinlichkeit, dass eine Person mit Anime-Rucksack im Fußballverein statt im E-Sport-Team spielt (bezogen auf beide Gruppen)?<div class="mathe mathe-block" data-zeile-von="76" data-tex="P(\text{Fußball} \mid \text{Anime}) = \frac{3.000}{3.000 + 400} = \frac{3.000}{3.400} \approx 88{,}2\,\%"><span class="katex-display"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><mi>P</mi><mo stretchy="false">(</mo><mtext>Fußball</mtext><mo>∣</mo><mtext>Anime</mtext><mo stretchy="false">)</mo><mo>=</mo><mfrac><mn>3.000</mn><mrow><mn>3.000</mn><mo>+</mo><mn>400</mn></mrow></mfrac><mo>=</mo><mfrac><mn>3.000</mn><mn>3.400</mn></mfrac><mo>≈</mo><mn>88</mn><mo separator="true" lspace="0em" rspace="0em">,</mo><mn>2</mn> <mi mathvariant="normal">%</mi></mrow><annotation encoding="application/x-tex">P(\text{Fußball} \mid \text{Anime}) = \frac{3.000}{3.000 + 400} = \frac{3.000}{3.400} \approx 88{,}2\,\%</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height: 1em; vertical-align: -0.25em;"></span><span class="mord mathnormal" style="margin-right: 0.1389em;">P</span><span class="mopen">(</span><span class="mord text"><span class="mord">Fußball</span></span><span class="mspace" style="margin-right: 0.2778em;"></span><span class="mrel">∣</span><span class="mspace" style="margin-right: 0.2778em;"></span></span><span class="base"><span class="strut" style="height: 1em; vertical-align: -0.25em;"></span><span class="mord text"><span class="mord">Anime</span></span><span class="mclose">)</span><span class="mspace" style="margin-right: 0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right: 0.2778em;"></span></span><span class="base"><span class="strut" style="height: 2.0908em; vertical-align: -0.7693em;"></span><span class="mord"><span class="mopen nulldelimiter"></span><span class="mfrac"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height: 1.3214em;"><span class="" style="top: -2.314em;"><span class="pstrut" style="height: 3em;"></span><span class="mord"><span class="mord">3.000</span><span class="mspace" style="margin-right: 0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right: 0.2222em;"></span><span class="mord">400</span></span></span><span class="" style="top: -3.23em;"><span class="pstrut" style="height: 3em;"></span><span class="frac-line" style="border-bottom-width: 0.04em;"></span></span><span class="" style="top: -3.677em;"><span class="pstrut" style="height: 3em;"></span><span class="mord"><span class="mord">3.000</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height: 0.7693em;"><span class=""></span></span></span></span></span><span class="mclose nulldelimiter"></span></span><span class="mspace" style="margin-right: 0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right: 0.2778em;"></span></span><span class="base"><span class="strut" style="height: 2.0074em; vertical-align: -0.686em;"></span><span class="mord"><span class="mopen nulldelimiter"></span><span class="mfrac"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height: 1.3214em;"><span class="" style="top: -2.314em;"><span class="pstrut" style="height: 3em;"></span><span class="mord"><span class="mord">3.400</span></span></span><span class="" style="top: -3.23em;"><span class="pstrut" style="height: 3em;"></span><span class="frac-line" style="border-bottom-width: 0.04em;"></span></span><span class="" style="top: -3.677em;"><span class="pstrut" style="height: 3em;"></span><span class="mord"><span class="mord">3.000</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height: 0.686em;"><span class=""></span></span></span></span></span><span class="mclose nulldelimiter"></span></span><span class="mspace" style="margin-right: 0.2778em;"></span><span class="mrel">≈</span><span class="mspace" style="margin-right: 0.2778em;"></span></span><span class="base"><span class="strut" style="height: 0.9444em; vertical-align: -0.1944em;"></span><span class="mord">88</span><span class="mord"><span class="mpunct">,</span></span><span class="mord">2</span><span class="mspace" style="margin-right: 0.1667em;"></span><span class="mord">%</span></span></span></span></span></div>
+</li>
+<li data-zeile-von="77"><strong>Kernbotschaft für KI-Modelle:</strong> Ein Klassifikator darf sich nicht allein auf starke Merkmale verlassen, sondern muss die <strong>A-priori-Wahrscheinlichkeit</strong> (<em>Prior</em>) der Klassen berücksichtigen.</li>
+</ul>
+<hr data-zeile-von="79">
+<h2 data-zeile-von="81" id="teil-ii-sensitivitaet-spezifitaet-lehrkraft-perspektive">Teil II: Sensitivität &amp; Spezifität (Lehrkraft-Perspektive)</h2>
+<p data-zeile-von="82"><strong>Szenario: KI-Detektor für Schüleraufsätze („ChatGPT-Check“)</strong></p>
+<h3 data-zeile-von="84" id="kontext">Kontext</h3>
+<p data-zeile-von="85">Lehrkräfte stehen oft vor der Frage, ob ein KI-Detektor zuverlässig erkennt, ob eine Hausarbeit mit ChatGPT erstellt wurde. Wir prüfen <span class="mathe mathe-inline" data-tex="10.000"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>10.000</mn></mrow><annotation encoding="application/x-tex">10.000</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height: 0.6444em;"></span><span class="mord">10.000</span></span></span></span></span> abgegebene Hausarbeiten bei einer geschätzten Betrugsrate (Prior) von <span class="mathe mathe-inline" data-tex="P(\text{KI}) = 10\,\%"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>P</mi><mo stretchy="false">(</mo><mtext>KI</mtext><mo stretchy="false">)</mo><mo>=</mo><mn>10</mn> <mi mathvariant="normal">%</mi></mrow><annotation encoding="application/x-tex">P(\text{KI}) = 10\,\%</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height: 1em; vertical-align: -0.25em;"></span><span class="mord mathnormal" style="margin-right: 0.1389em;">P</span><span class="mopen">(</span><span class="mord text"><span class="mord">KI</span></span><span class="mclose">)</span><span class="mspace" style="margin-right: 0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right: 0.2778em;"></span></span><span class="base"><span class="strut" style="height: 0.8056em; vertical-align: -0.0556em;"></span><span class="mord">10</span><span class="mspace" style="margin-right: 0.1667em;"></span><span class="mord">%</span></span></span></span></span>.</p>
+<svg viewBox="0 0 855 430" width="100%" style="max-width: 855px; height: auto; display: block; margin: 1.5rem auto;" xmlns="http://www.w3.org/2000/svg" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
+  <defs>
+    <marker id="arrow2" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#222222"></path>
+    </marker>
+  </defs>
+  <!-- Edges Level 0 -> Level 1 -->
+  <line x1="165" y1="215" x2="271" y2="107" stroke="#222222" stroke-width="1.8" marker-end="url(#arrow2)"></line>
+  <text x="206" y="145" font-size="11" fill="#111111" text-anchor="middle" transform="rotate(-45 206 145)">Prior: P(KI) = 10 %</text>
+  <line x1="165" y1="215" x2="271" y2="323" stroke="#222222" stroke-width="1.8" marker-end="url(#arrow2)"></line>
+  <text x="206" y="286" font-size="11" fill="#111111" text-anchor="middle" transform="rotate(45 206 286)">P(!KI) = 90 %</text>
+  <!-- Edges Level 1 -> Level 2 (Top) -->
+  <line x1="425" y1="105" x2="551" y2="46" stroke="#222222" stroke-width="1.8" marker-end="url(#arrow2)"></line>
+  <text x="485" y="62" font-size="10.5" fill="#111111" text-anchor="middle" transform="rotate(-25 485 62)">Sensitivität: P(+|KI) = 80 %</text>
+  <line x1="425" y1="105" x2="551" y2="164" stroke="#222222" stroke-width="1.8" marker-end="url(#arrow2)"></line>
+  <text x="485" y="152" font-size="10.5" fill="#111111" text-anchor="middle" transform="rotate(25 485 152)">P(!+|KI) = 20 %</text>
+  <!-- Edges Level 1 -> Level 2 (Bottom) -->
+  <line x1="425" y1="325" x2="551" y2="266" stroke="#222222" stroke-width="1.8" marker-end="url(#arrow2)"></line>
+  <text x="485" y="282" font-size="10.5" fill="#111111" text-anchor="middle" transform="rotate(-25 485 282)">Spezifität: P(!+|!KI) = 99 %</text>
+  <line x1="425" y1="325" x2="551" y2="384" stroke="#222222" stroke-width="1.8" marker-end="url(#arrow2)"></line>
+  <text x="485" y="372" font-size="10.5" fill="#111111" text-anchor="middle" transform="rotate(25 485 372)">P(+|!KI) = 1 %</text>
+  <!-- Root Node -->
+  <rect x="15" y="188" width="150" height="26" fill="#cfe2f3" stroke="#333333" stroke-width="1.2"></rect>
+  <rect x="15" y="214" width="150" height="28" fill="#ffffff" stroke="#333333" stroke-width="1.2"></rect>
+  <text x="90" y="206" font-size="13.5" font-weight="bold" font-style="italic" fill="#111111" text-anchor="middle">10.000</text>
+  <text x="90" y="233" font-size="12.5" fill="#111111" text-anchor="middle">Hausarbeiten</text>
+  <!-- Level 1 Top -->
+  <rect x="275" y="78" width="150" height="26" fill="#cfe2f3" stroke="#333333" stroke-width="1.2"></rect>
+  <rect x="275" y="104" width="150" height="28" fill="#ffffff" stroke="#333333" stroke-width="1.2"></rect>
+  <text x="350" y="96" font-size="13.5" font-weight="bold" font-style="italic" fill="#111111" text-anchor="middle">1.000</text>
+  <text x="350" y="123" font-size="12.5" fill="#111111" text-anchor="middle">mit KI (KI)</text>
+  <!-- Level 1 Bottom -->
+  <rect x="275" y="298" width="150" height="26" fill="#cfe2f3" stroke="#333333" stroke-width="1.2"></rect>
+  <rect x="275" y="324" width="150" height="28" fill="#ffffff" stroke="#333333" stroke-width="1.2"></rect>
+  <text x="350" y="316" font-size="13.5" font-weight="bold" font-style="italic" fill="#111111" text-anchor="middle">9.000</text>
+  <text x="350" y="343" font-size="12.5" fill="#111111" text-anchor="middle">selbst verfasst (!KI)</text>
+  <!-- Level 2 Top-Top -->
+  <rect x="555" y="18" width="150" height="26" fill="#d9ead3" stroke="#333333" stroke-width="1.2"></rect>
+  <rect x="555" y="44" width="150" height="28" fill="#ffffff" stroke="#333333" stroke-width="1.2"></rect>
+  <text x="630" y="36" font-size="13.5" font-weight="bold" font-style="italic" fill="#111111" text-anchor="middle">800</text>
+  <text x="630" y="63" font-size="12.5" fill="#111111" text-anchor="middle">+ Test | KI</text>
+  <text x="716" y="49" font-size="12" fill="#111111">True Positives <tspan font-weight="bold">(TP)</tspan></text>
+  <!-- Level 2 Top-Bottom -->
+  <rect x="555" y="138" width="150" height="26" fill="#f4cccc" stroke="#333333" stroke-width="1.2"></rect>
+  <rect x="555" y="164" width="150" height="28" fill="#ffffff" stroke="#333333" stroke-width="1.2"></rect>
+  <text x="630" y="156" font-size="13.5" font-weight="bold" font-style="italic" fill="#111111" text-anchor="middle">200</text>
+  <text x="630" y="183" font-size="12.5" fill="#111111" text-anchor="middle">!+ Test | KI</text>
+  <text x="716" y="169" font-size="12" fill="#111111">False Negatives <tspan font-weight="bold">(FN)</tspan></text>
+  <!-- Level 2 Bottom-Top -->
+  <rect x="555" y="238" width="150" height="26" fill="#d9ead3" stroke="#333333" stroke-width="1.2"></rect>
+  <rect x="555" y="264" width="150" height="28" fill="#ffffff" stroke="#333333" stroke-width="1.2"></rect>
+  <text x="630" y="256" font-size="13.5" font-weight="bold" font-style="italic" fill="#111111" text-anchor="middle">8.910</text>
+  <text x="630" y="283" font-size="12.5" fill="#111111" text-anchor="middle">!+ Test | !KI</text>
+  <text x="716" y="269" font-size="12" fill="#111111">True Negatives <tspan font-weight="bold">(TN)</tspan></text>
+  <!-- Level 2 Bottom-Bottom -->
+  <rect x="555" y="358" width="150" height="26" fill="#f4cccc" stroke="#333333" stroke-width="1.2"></rect>
+  <rect x="555" y="384" width="150" height="28" fill="#ffffff" stroke="#333333" stroke-width="1.2"></rect>
+  <text x="630" y="376" font-size="13.5" font-weight="bold" font-style="italic" fill="#111111" text-anchor="middle">90</text>
+  <text x="630" y="403" font-size="12.5" fill="#111111" text-anchor="middle">+ Test | !KI</text>
+  <text x="716" y="389" font-size="12" fill="#111111">False Positives <tspan font-weight="bold">(FP)</tspan></text>
+</svg>
+<h3 data-zeile-von="149" id="kennzahlen-didaktische-diskussion">Kennzahlen &amp; Didaktische Diskussion</h3>
+<ul data-zeile-von="150">
+<li data-zeile-von="150"><strong>Sensitivität (Recall):</strong> <span class="mathe mathe-inline" data-tex="P(+ \mid \text{KI}) = \frac{TP}{TP + FN} = \frac{800}{1.000} = 80\,\%"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>P</mi><mo stretchy="false">(</mo><mo>+</mo><mo>∣</mo><mtext>KI</mtext><mo stretchy="false">)</mo><mo>=</mo><mfrac><mrow><mi>T</mi><mi>P</mi></mrow><mrow><mi>T</mi><mi>P</mi><mo>+</mo><mi>F</mi><mi>N</mi></mrow></mfrac><mo>=</mo><mfrac><mn>800</mn><mn>1.000</mn></mfrac><mo>=</mo><mn>80</mn> <mi mathvariant="normal">%</mi></mrow><annotation encoding="application/x-tex">P(+ \mid \text{KI}) = \frac{TP}{TP + FN} = \frac{800}{1.000} = 80\,\%</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height: 1em; vertical-align: -0.25em;"></span><span class="mord mathnormal" style="margin-right: 0.1389em;">P</span><span class="mopen">(</span><span class="mord">+</span><span class="mspace" style="margin-right: 0.2778em;"></span><span class="mrel">∣</span><span class="mspace" style="margin-right: 0.2778em;"></span></span><span class="base"><span class="strut" style="height: 1em; vertical-align: -0.25em;"></span><span class="mord text"><span class="mord">KI</span></span><span class="mclose">)</span><span class="mspace" style="margin-right: 0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right: 0.2778em;"></span></span><span class="base"><span class="strut" style="height: 1.2757em; vertical-align: -0.4033em;"></span><span class="mord"><span class="mopen nulldelimiter"></span><span class="mfrac"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height: 0.8723em;"><span class="" style="top: -2.655em;"><span class="pstrut" style="height: 3em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight" style="margin-right: 0.1389em;">TP</span><span class="mbin mtight">+</span><span class="mord mathnormal mtight" style="margin-right: 0.109em;">FN</span></span></span></span><span class="" style="top: -3.23em;"><span class="pstrut" style="height: 3em;"></span><span class="frac-line" style="border-bottom-width: 0.04em;"></span></span><span class="" style="top: -3.394em;"><span class="pstrut" style="height: 3em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight" style="margin-right: 0.1389em;">TP</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height: 0.4033em;"><span class=""></span></span></span></span></span><span class="mclose nulldelimiter"></span></span><span class="mspace" style="margin-right: 0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right: 0.2778em;"></span></span><span class="base"><span class="strut" style="height: 1.1901em; vertical-align: -0.345em;"></span><span class="mord"><span class="mopen nulldelimiter"></span><span class="mfrac"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height: 0.8451em;"><span class="" style="top: -2.655em;"><span class="pstrut" style="height: 3em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight">1.000</span></span></span></span><span class="" style="top: -3.23em;"><span class="pstrut" style="height: 3em;"></span><span class="frac-line" style="border-bottom-width: 0.04em;"></span></span><span class="" style="top: -3.394em;"><span class="pstrut" style="height: 3em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight">800</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height: 0.345em;"><span class=""></span></span></span></span></span><span class="mclose nulldelimiter"></span></span><span class="mspace" style="margin-right: 0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right: 0.2778em;"></span></span><span class="base"><span class="strut" style="height: 0.8056em; vertical-align: -0.0556em;"></span><span class="mord">80</span><span class="mspace" style="margin-right: 0.1667em;"></span><span class="mord">%</span></span></span></span></span> – Wie viele KI-Texte werden erkannt?</li>
+<li data-zeile-von="151"><strong>Spezifität:</strong> <span class="mathe mathe-inline" data-tex="P(!+ \mid !\text{KI}) = \frac{TN}{TN + FP} = \frac{8.910}{9.000} = 99\,\%"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>P</mi><mo stretchy="false">(</mo><mo stretchy="false">!</mo><mo>+</mo><mo>∣</mo><mo stretchy="false">!</mo><mtext>KI</mtext><mo stretchy="false">)</mo><mo>=</mo><mfrac><mrow><mi>T</mi><mi>N</mi></mrow><mrow><mi>T</mi><mi>N</mi><mo>+</mo><mi>F</mi><mi>P</mi></mrow></mfrac><mo>=</mo><mfrac><mn>8.910</mn><mn>9.000</mn></mfrac><mo>=</mo><mn>99</mn> <mi mathvariant="normal">%</mi></mrow><annotation encoding="application/x-tex">P(!+ \mid !\text{KI}) = \frac{TN}{TN + FP} = \frac{8.910}{9.000} = 99\,\%</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height: 1em; vertical-align: -0.25em;"></span><span class="mord mathnormal" style="margin-right: 0.1389em;">P</span><span class="mopen">(</span><span class="mclose">!</span><span class="mord">+</span><span class="mspace" style="margin-right: 0.2778em;"></span><span class="mrel">∣</span></span><span class="base"><span class="strut" style="height: 1em; vertical-align: -0.25em;"></span><span class="mclose">!</span><span class="mord text"><span class="mord">KI</span></span><span class="mclose">)</span><span class="mspace" style="margin-right: 0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right: 0.2778em;"></span></span><span class="base"><span class="strut" style="height: 1.2757em; vertical-align: -0.4033em;"></span><span class="mord"><span class="mopen nulldelimiter"></span><span class="mfrac"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height: 0.8723em;"><span class="" style="top: -2.655em;"><span class="pstrut" style="height: 3em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight" style="margin-right: 0.109em;">TN</span><span class="mbin mtight">+</span><span class="mord mathnormal mtight" style="margin-right: 0.1389em;">FP</span></span></span></span><span class="" style="top: -3.23em;"><span class="pstrut" style="height: 3em;"></span><span class="frac-line" style="border-bottom-width: 0.04em;"></span></span><span class="" style="top: -3.394em;"><span class="pstrut" style="height: 3em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight" style="margin-right: 0.109em;">TN</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height: 0.4033em;"><span class=""></span></span></span></span></span><span class="mclose nulldelimiter"></span></span><span class="mspace" style="margin-right: 0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right: 0.2778em;"></span></span><span class="base"><span class="strut" style="height: 1.1901em; vertical-align: -0.345em;"></span><span class="mord"><span class="mopen nulldelimiter"></span><span class="mfrac"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height: 0.8451em;"><span class="" style="top: -2.655em;"><span class="pstrut" style="height: 3em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight">9.000</span></span></span></span><span class="" style="top: -3.23em;"><span class="pstrut" style="height: 3em;"></span><span class="frac-line" style="border-bottom-width: 0.04em;"></span></span><span class="" style="top: -3.394em;"><span class="pstrut" style="height: 3em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight">8.910</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height: 0.345em;"><span class=""></span></span></span></span></span><span class="mclose nulldelimiter"></span></span><span class="mspace" style="margin-right: 0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right: 0.2778em;"></span></span><span class="base"><span class="strut" style="height: 0.8056em; vertical-align: -0.0556em;"></span><span class="mord">99</span><span class="mspace" style="margin-right: 0.1667em;"></span><span class="mord">%</span></span></span></span></span> – Wie viele ehrliche Texte werden korrekt freigesprochen?</li>
+<li data-zeile-von="152"><strong>Die pädagogische Falle:</strong> Trotz scheinbar beeindruckender <span class="mathe mathe-inline" data-tex="99\,\%"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>99</mn> <mi mathvariant="normal">%</mi></mrow><annotation encoding="application/x-tex">99\,\%</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height: 0.8056em; vertical-align: -0.0556em;"></span><span class="mord">99</span><span class="mspace" style="margin-right: 0.1667em;"></span><span class="mord">%</span></span></span></span></span> Spezifität werden <strong><span class="mathe mathe-inline" data-tex="90"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>90</mn></mrow><annotation encoding="application/x-tex">90</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height: 0.6444em;"></span><span class="mord">90</span></span></span></span></span> ehrliche Schülerinnen und Schüler zu Unrecht des Betrugs bezichtigt</strong> (oft gerade sprachlich besonders starke Lernende). Von allen <span class="mathe mathe-inline" data-tex="890"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>890</mn></mrow><annotation encoding="application/x-tex">890</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height: 0.6444em;"></span><span class="mord">890</span></span></span></span></span> positiven Alarmen sind rund <span class="mathe mathe-inline" data-tex="10{,}1\,\%"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>10</mn><mo separator="true" lspace="0em" rspace="0em">,</mo><mn>1</mn> <mi mathvariant="normal">%</mi></mrow><annotation encoding="application/x-tex">10{,}1\,\%</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height: 0.9444em; vertical-align: -0.1944em;"></span><span class="mord">10</span><span class="mord"><span class="mpunct">,</span></span><span class="mord">1</span><span class="mspace" style="margin-right: 0.1667em;"></span><span class="mord">%</span></span></span></span></span> Fehlalarme:<div class="mathe mathe-block" data-zeile-von="153" data-tex="P(\text{KI} \mid +) = \frac{800}{800 + 90} \approx 89{,}9\,\%"><span class="katex-display"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><mi>P</mi><mo stretchy="false">(</mo><mtext>KI</mtext><mo>∣</mo><mo>+</mo><mo stretchy="false">)</mo><mo>=</mo><mfrac><mn>800</mn><mrow><mn>800</mn><mo>+</mo><mn>90</mn></mrow></mfrac><mo>≈</mo><mn>89</mn><mo separator="true" lspace="0em" rspace="0em">,</mo><mn>9</mn> <mi mathvariant="normal">%</mi></mrow><annotation encoding="application/x-tex">P(\text{KI} \mid +) = \frac{800}{800 + 90} \approx 89{,}9\,\%</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height: 1em; vertical-align: -0.25em;"></span><span class="mord mathnormal" style="margin-right: 0.1389em;">P</span><span class="mopen">(</span><span class="mord text"><span class="mord">KI</span></span><span class="mspace" style="margin-right: 0.2778em;"></span><span class="mrel">∣</span><span class="mspace" style="margin-right: 0.2778em;"></span></span><span class="base"><span class="strut" style="height: 1em; vertical-align: -0.25em;"></span><span class="mord">+</span><span class="mclose">)</span><span class="mspace" style="margin-right: 0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right: 0.2778em;"></span></span><span class="base"><span class="strut" style="height: 2.0908em; vertical-align: -0.7693em;"></span><span class="mord"><span class="mopen nulldelimiter"></span><span class="mfrac"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height: 1.3214em;"><span class="" style="top: -2.314em;"><span class="pstrut" style="height: 3em;"></span><span class="mord"><span class="mord">800</span><span class="mspace" style="margin-right: 0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right: 0.2222em;"></span><span class="mord">90</span></span></span><span class="" style="top: -3.23em;"><span class="pstrut" style="height: 3em;"></span><span class="frac-line" style="border-bottom-width: 0.04em;"></span></span><span class="" style="top: -3.677em;"><span class="pstrut" style="height: 3em;"></span><span class="mord"><span class="mord">800</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height: 0.7693em;"><span class=""></span></span></span></span></span><span class="mclose nulldelimiter"></span></span><span class="mspace" style="margin-right: 0.2778em;"></span><span class="mrel">≈</span><span class="mspace" style="margin-right: 0.2778em;"></span></span><span class="base"><span class="strut" style="height: 0.9444em; vertical-align: -0.1944em;"></span><span class="mord">89</span><span class="mord"><span class="mpunct">,</span></span><span class="mord">9</span><span class="mspace" style="margin-right: 0.1667em;"></span><span class="mord">%</span></span></span></span></span></div>
+</li>
+</ul>
+<hr data-zeile-von="155">
+<h2 data-zeile-von="157" id="teil-iii-sensitivitaet-spezifitaet-schueler-perspektive">Teil III: Sensitivität &amp; Spezifität (Schüler-Perspektive)</h2>
+<p data-zeile-von="158"><strong>Szenario: KI-Anti-Cheat-System beim Online-Gaming</strong></p>
+<h3 data-zeile-von="160" id="kontext-2">Kontext</h3>
+<p data-zeile-von="161">Für den direkten Einsatz in der Schulklasse eignet sich ein Anti-Cheat-System, das Spielverhalten (Mausbewegungen, Reaktionszeiten) automatisiert auf unerlaubte Zielhilfen (<em>Aimbots</em>) prüft. Von <span class="mathe mathe-inline" data-tex="10.000"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>10.000</mn></mrow><annotation encoding="application/x-tex">10.000</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height: 0.6444em;"></span><span class="mord">10.000</span></span></span></span></span> überprüften Accounts cheaten <span class="mathe mathe-inline" data-tex="5\,\%"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>5</mn> <mi mathvariant="normal">%</mi></mrow><annotation encoding="application/x-tex">5\,\%</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height: 0.8056em; vertical-align: -0.0556em;"></span><span class="mord">5</span><span class="mspace" style="margin-right: 0.1667em;"></span><span class="mord">%</span></span></span></span></span> tatsächlich (<span class="mathe mathe-inline" data-tex="P(C) = 5\,\%"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>P</mi><mo stretchy="false">(</mo><mi>C</mi><mo stretchy="false">)</mo><mo>=</mo><mn>5</mn> <mi mathvariant="normal">%</mi></mrow><annotation encoding="application/x-tex">P(C) = 5\,\%</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height: 1em; vertical-align: -0.25em;"></span><span class="mord mathnormal" style="margin-right: 0.1389em;">P</span><span class="mopen">(</span><span class="mord mathnormal" style="margin-right: 0.0715em;">C</span><span class="mclose">)</span><span class="mspace" style="margin-right: 0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right: 0.2778em;"></span></span><span class="base"><span class="strut" style="height: 0.8056em; vertical-align: -0.0556em;"></span><span class="mord">5</span><span class="mspace" style="margin-right: 0.1667em;"></span><span class="mord">%</span></span></span></span></span>).</p>
+<svg viewBox="0 0 855 430" width="100%" style="max-width: 855px; height: auto; display: block; margin: 1.5rem auto;" xmlns="http://www.w3.org/2000/svg" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
+  <defs>
+    <marker id="arrow3" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#222222"></path>
+    </marker>
+  </defs>
+  <!-- Edges Level 0 -> Level 1 -->
+  <line x1="165" y1="215" x2="271" y2="107" stroke="#222222" stroke-width="1.8" marker-end="url(#arrow3)"></line>
+  <text x="206" y="145" font-size="11" fill="#111111" text-anchor="middle" transform="rotate(-45 206 145)">Prior: P(C) = 5 %</text>
+  <line x1="165" y1="215" x2="271" y2="323" stroke="#222222" stroke-width="1.8" marker-end="url(#arrow3)"></line>
+  <text x="206" y="286" font-size="11" fill="#111111" text-anchor="middle" transform="rotate(45 206 286)">P(!C) = 95 %</text>
+  <!-- Edges Level 1 -> Level 2 (Top) -->
+  <line x1="425" y1="105" x2="551" y2="46" stroke="#222222" stroke-width="1.8" marker-end="url(#arrow3)"></line>
+  <text x="485" y="62" font-size="10.5" fill="#111111" text-anchor="middle" transform="rotate(-25 485 62)">Sensitivität: P(Ban|C) = 90 %</text>
+  <line x1="425" y1="105" x2="551" y2="164" stroke="#222222" stroke-width="1.8" marker-end="url(#arrow3)"></line>
+  <text x="485" y="152" font-size="10.5" fill="#111111" text-anchor="middle" transform="rotate(25 485 152)">P(!Ban|C) = 10 %</text>
+  <!-- Edges Level 1 -> Level 2 (Bottom) -->
+  <line x1="425" y1="325" x2="551" y2="266" stroke="#222222" stroke-width="1.8" marker-end="url(#arrow3)"></line>
+  <text x="485" y="282" font-size="10.5" fill="#111111" text-anchor="middle" transform="rotate(-25 485 282)">Spezifität: P(!Ban|!C) = 98 %</text>
+  <line x1="425" y1="325" x2="551" y2="384" stroke="#222222" stroke-width="1.8" marker-end="url(#arrow3)"></line>
+  <text x="485" y="372" font-size="10.5" fill="#111111" text-anchor="middle" transform="rotate(25 485 372)">P(Ban|!C) = 2 %</text>
+  <!-- Root Node -->
+  <rect x="15" y="188" width="150" height="26" fill="#cfe2f3" stroke="#333333" stroke-width="1.2"></rect>
+  <rect x="15" y="214" width="150" height="28" fill="#ffffff" stroke="#333333" stroke-width="1.2"></rect>
+  <text x="90" y="206" font-size="13.5" font-weight="bold" font-style="italic" fill="#111111" text-anchor="middle">10.000</text>
+  <text x="90" y="233" font-size="12.5" fill="#111111" text-anchor="middle">Spieler</text>
+  <!-- Level 1 Top -->
+  <rect x="275" y="78" width="150" height="26" fill="#cfe2f3" stroke="#333333" stroke-width="1.2"></rect>
+  <rect x="275" y="104" width="150" height="28" fill="#ffffff" stroke="#333333" stroke-width="1.2"></rect>
+  <text x="350" y="96" font-size="13.5" font-weight="bold" font-style="italic" fill="#111111" text-anchor="middle">500</text>
+  <text x="350" y="123" font-size="12.5" fill="#111111" text-anchor="middle">Cheater (C)</text>
+  <!-- Level 1 Bottom -->
+  <rect x="275" y="298" width="150" height="26" fill="#cfe2f3" stroke="#333333" stroke-width="1.2"></rect>
+  <rect x="275" y="324" width="150" height="28" fill="#ffffff" stroke="#333333" stroke-width="1.2"></rect>
+  <text x="350" y="316" font-size="13.5" font-weight="bold" font-style="italic" fill="#111111" text-anchor="middle">9.500</text>
+  <text x="350" y="343" font-size="12.5" fill="#111111" text-anchor="middle">Faire Spieler (!C)</text>
+  <!-- Level 2 Top-Top -->
+  <rect x="555" y="18" width="150" height="26" fill="#d9ead3" stroke="#333333" stroke-width="1.2"></rect>
+  <rect x="555" y="44" width="150" height="28" fill="#ffffff" stroke="#333333" stroke-width="1.2"></rect>
+  <text x="630" y="36" font-size="13.5" font-weight="bold" font-style="italic" fill="#111111" text-anchor="middle">450</text>
+  <text x="630" y="63" font-size="12.5" fill="#111111" text-anchor="middle">Ban | C</text>
+  <text x="716" y="49" font-size="12" fill="#111111">True Positives <tspan font-weight="bold">(TP)</tspan></text>
+  <!-- Level 2 Top-Bottom -->
+  <rect x="555" y="138" width="150" height="26" fill="#f4cccc" stroke="#333333" stroke-width="1.2"></rect>
+  <rect x="555" y="164" width="150" height="28" fill="#ffffff" stroke="#333333" stroke-width="1.2"></rect>
+  <text x="630" y="156" font-size="13.5" font-weight="bold" font-style="italic" fill="#111111" text-anchor="middle">50</text>
+  <text x="630" y="183" font-size="12.5" fill="#111111" text-anchor="middle">!Ban | C</text>
+  <text x="716" y="169" font-size="12" fill="#111111">False Negatives <tspan font-weight="bold">(FN)</tspan></text>
+  <!-- Level 2 Bottom-Top -->
+  <rect x="555" y="238" width="150" height="26" fill="#d9ead3" stroke="#333333" stroke-width="1.2"></rect>
+  <rect x="555" y="264" width="150" height="28" fill="#ffffff" stroke="#333333" stroke-width="1.2"></rect>
+  <text x="630" y="256" font-size="13.5" font-weight="bold" font-style="italic" fill="#111111" text-anchor="middle">9.310</text>
+  <text x="630" y="283" font-size="12.5" fill="#111111" text-anchor="middle">!Ban | !C</text>
+  <text x="716" y="269" font-size="12" fill="#111111">True Negatives <tspan font-weight="bold">(TN)</tspan></text>
+  <!-- Level 2 Bottom-Bottom -->
+  <rect x="555" y="358" width="150" height="26" fill="#f4cccc" stroke="#333333" stroke-width="1.2"></rect>
+  <rect x="555" y="384" width="150" height="28" fill="#ffffff" stroke="#333333" stroke-width="1.2"></rect>
+  <text x="630" y="376" font-size="13.5" font-weight="bold" font-style="italic" fill="#111111" text-anchor="middle">190</text>
+  <text x="630" y="403" font-size="12.5" fill="#111111" text-anchor="middle">Ban | !C</text>
+  <text x="716" y="389" font-size="12" fill="#111111">False Positives <tspan font-weight="bold">(FP)</tspan></text>
+</svg>
+<h3 data-zeile-von="225" id="impulsfragen-fuer-die-klasse">Impulsfragen für die Klasse</h3>
+<ol data-zeile-von="226">
+<li data-zeile-von="226"><strong>Fehlerarten zuordnen:</strong> Was bedeutet ein <em>False Positive</em> (<span class="mathe mathe-inline" data-tex="190"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>190</mn></mrow><annotation encoding="application/x-tex">190</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height: 0.6444em;"></span><span class="mord">190</span></span></span></span></span> Fälle) und was ein <em>False Negative</em> (<span class="mathe mathe-inline" data-tex="50"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>50</mn></mrow><annotation encoding="application/x-tex">50</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height: 0.6444em;"></span><span class="mord">50</span></span></span></span></span> Fälle) konkret im Spiel?</li>
+<li data-zeile-von="227"><strong>Präzision (Precision) berechnen:</strong> Wie groß ist die Wahrscheinlichkeit, dass ein gesperrter Account tatsächlich gecheatet hat?<div class="mathe mathe-block" data-zeile-von="228" data-tex="P(C \mid \text{Ban}) = \frac{450}{450 + 190} = \frac{450}{640} \approx 70{,}3\,\%"><span class="katex-display"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><mi>P</mi><mo stretchy="false">(</mo><mi>C</mi><mo>∣</mo><mtext>Ban</mtext><mo stretchy="false">)</mo><mo>=</mo><mfrac><mn>450</mn><mrow><mn>450</mn><mo>+</mo><mn>190</mn></mrow></mfrac><mo>=</mo><mfrac><mn>450</mn><mn>640</mn></mfrac><mo>≈</mo><mn>70</mn><mo separator="true" lspace="0em" rspace="0em">,</mo><mn>3</mn> <mi mathvariant="normal">%</mi></mrow><annotation encoding="application/x-tex">P(C \mid \text{Ban}) = \frac{450}{450 + 190} = \frac{450}{640} \approx 70{,}3\,\%</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height: 1em; vertical-align: -0.25em;"></span><span class="mord mathnormal" style="margin-right: 0.1389em;">P</span><span class="mopen">(</span><span class="mord mathnormal" style="margin-right: 0.0715em;">C</span><span class="mspace" style="margin-right: 0.2778em;"></span><span class="mrel">∣</span><span class="mspace" style="margin-right: 0.2778em;"></span></span><span class="base"><span class="strut" style="height: 1em; vertical-align: -0.25em;"></span><span class="mord text"><span class="mord">Ban</span></span><span class="mclose">)</span><span class="mspace" style="margin-right: 0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right: 0.2778em;"></span></span><span class="base"><span class="strut" style="height: 2.0908em; vertical-align: -0.7693em;"></span><span class="mord"><span class="mopen nulldelimiter"></span><span class="mfrac"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height: 1.3214em;"><span class="" style="top: -2.314em;"><span class="pstrut" style="height: 3em;"></span><span class="mord"><span class="mord">450</span><span class="mspace" style="margin-right: 0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right: 0.2222em;"></span><span class="mord">190</span></span></span><span class="" style="top: -3.23em;"><span class="pstrut" style="height: 3em;"></span><span class="frac-line" style="border-bottom-width: 0.04em;"></span></span><span class="" style="top: -3.677em;"><span class="pstrut" style="height: 3em;"></span><span class="mord"><span class="mord">450</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height: 0.7693em;"><span class=""></span></span></span></span></span><span class="mclose nulldelimiter"></span></span><span class="mspace" style="margin-right: 0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right: 0.2778em;"></span></span><span class="base"><span class="strut" style="height: 2.0074em; vertical-align: -0.686em;"></span><span class="mord"><span class="mopen nulldelimiter"></span><span class="mfrac"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height: 1.3214em;"><span class="" style="top: -2.314em;"><span class="pstrut" style="height: 3em;"></span><span class="mord"><span class="mord">640</span></span></span><span class="" style="top: -3.23em;"><span class="pstrut" style="height: 3em;"></span><span class="frac-line" style="border-bottom-width: 0.04em;"></span></span><span class="" style="top: -3.677em;"><span class="pstrut" style="height: 3em;"></span><span class="mord"><span class="mord">450</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height: 0.686em;"><span class=""></span></span></span></span></span><span class="mclose nulldelimiter"></span></span><span class="mspace" style="margin-right: 0.2778em;"></span><span class="mrel">≈</span><span class="mspace" style="margin-right: 0.2778em;"></span></span><span class="base"><span class="strut" style="height: 0.9444em; vertical-align: -0.1944em;"></span><span class="mord">70</span><span class="mord"><span class="mpunct">,</span></span><span class="mord">3</span><span class="mspace" style="margin-right: 0.1667em;"></span><span class="mord">%</span></span></span></span></span></div>
+</li>
+<li data-zeile-von="229"><strong>Abwägung (Trade-off):</strong> Fast <span class="mathe mathe-inline" data-tex="30\,\%"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>30</mn> <mi mathvariant="normal">%</mi></mrow><annotation encoding="application/x-tex">30\,\%</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height: 0.8056em; vertical-align: -0.0556em;"></span><span class="mord">30</span><span class="mspace" style="margin-right: 0.1667em;"></span><span class="mord">%</span></span></span></span></span> der gesperrten Accounts gehören fairen Spielerinnen und Spielern (oft Profis mit extrem schnellen Reflexen). Würdet ihr das System eher auf <strong>hohe Sensitivität</strong> (keine Cheater durchlassen) oder <strong>hohe Spezifität</strong> (keine Unschuldigen sperren) einstellen?</li>
+</ol>
+</div>
+</article>
+</body>
+</html>

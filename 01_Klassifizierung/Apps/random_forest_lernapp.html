@@ -1,0 +1,1854 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Random-Forest-Lern-App</title>
+<style>
+:root {
+  --akzent: #0969DA;
+  --akzent-bg: #ddf4ff;
+  --oob: #A32D2D;
+  --oob-bg: #FCEBEB;
+  --gut: #0F6E56;
+  --rand: #d0d7de;
+  --rand-hell: #eaeef2;
+  --text: #1f2328;
+  --gedaempft: #656d76;
+  --flaeche: #ffffff;
+  --seite: #f6f8fa;
+  --warn-bg: #fff8c5;
+  --warn-rand: #d4a72c;
+}
+* { box-sizing: border-box; }
+body {
+  font-family: Arial, Helvetica, sans-serif;
+  margin: 0; padding: 16px 20px 24px;
+  background: var(--seite); color: var(--text);
+  font-size: 14px; line-height: 1.45;
+}
+h1 { font-size: 21px; margin: 0; font-weight: 700; }
+h2 { font-size: 15px; margin: 0 0 8px; font-weight: 700; color: var(--akzent); }
+h3 { font-size: 13.5px; margin: 0 0 6px; }
+code, .mono { font-family: Consolas, "Courier New", monospace; font-size: 12.5px; }
+.gedaempft { color: var(--gedaempft); }
+.klein { font-size: 12px; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* ---------- Kopf ---------- */
+.kopf { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
+.kopf .untertitel { color: var(--gedaempft); font-size: 13px; }
+.kopf .rechts { margin-left: auto; display: flex; gap: 10px; align-items: center; }
+#status { font-size: 13px; color: var(--akzent); font-weight: 700; min-height: 1.2em; }
+
+/* ---------- Bedienelemente ---------- */
+button, select, input { font-family: inherit; font-size: 13.5px; }
+button {
+  border: 1px solid var(--rand); background: var(--flaeche); color: var(--text);
+  border-radius: 6px; padding: 4px 12px; cursor: pointer;
+}
+button:hover { border-color: var(--akzent); }
+button.primaer { border-color: var(--akzent); color: var(--akzent); font-weight: 700; }
+button.primaer:hover { background: var(--akzent-bg); }
+select, input[type=number] {
+  border: 1px solid var(--rand); border-radius: 6px; padding: 3px 6px; background: var(--flaeche);
+}
+input[type=number] { width: 7.5em; }
+input.kurz { width: 4.5em; }
+:focus-visible { outline: 3px solid var(--akzent); outline-offset: 2px; }
+
+.steuerung {
+  display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1fr) minmax(0, 2.1fr);
+  gap: 12px; margin-bottom: 14px;
+}
+fieldset {
+  margin: 0; background: var(--flaeche); border: 1px solid var(--rand); border-radius: 8px;
+  padding: 8px 14px 10px; min-width: 0;
+}
+legend { font-weight: 700; color: var(--akzent); padding: 0 4px; }
+.zeilen { display: grid; grid-template-columns: auto 1fr; gap: 6px 10px; align-items: center; }
+.zeilen > label { font-weight: 700; }
+.zeilen .wert { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.wald-zeilen { grid-template-columns: auto auto minmax(0, 1fr); }
+.zusatz { font-size: 12px; color: var(--gedaempft); }
+.zusatz .std { margin-right: 4px; }
+.hinweis { font-size: 12px; color: var(--gedaempft); }
+.std { display: inline-block; font-size: 11.5px; color: var(--gedaempft); border: 1px dashed var(--rand); border-radius: 4px; padding: 0 5px; }
+.info-zeile { font-size: 12.5px; margin-top: 6px; }
+
+/* ---------- Panels ---------- */
+.raster { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; align-items: start; }
+.raster .breit { grid-column: 1 / -1; }
+@media (max-width: 1100px) {
+  .raster, .steuerung { grid-template-columns: 1fr; }
+}
+.panel { background: var(--flaeche); border: 1px solid var(--rand); border-radius: 8px; padding: 12px 14px; min-width: 0; }
+.panel-kopf { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; margin-bottom: 8px; }
+.panel-kopf h2 { margin: 0; }
+.scroll { overflow: auto; border: 1px solid var(--rand-hell); border-radius: 6px; }
+.scroll.hoch { max-height: 420px; }
+.scroll.mittel { max-height: 300px; }
+
+table { border-collapse: collapse; width: 100%; font-size: 12.5px; }
+th, td { padding: 3px 6px; text-align: right; border-bottom: 1px solid var(--rand-hell); white-space: nowrap; }
+th { color: var(--gedaempft); font-weight: 700; background: var(--flaeche); position: sticky; top: 0; z-index: 1; }
+th.l, td.l { text-align: left; }
+table.kompakt { width: auto; min-width: 60%; }
+tr.in-stichprobe { background: var(--akzent-bg); }
+tr.oob { background: var(--oob-bg); }
+tr.summe td { font-weight: 700; border-top: 2px solid var(--text); background: var(--seite); }
+td.max { font-weight: 700; text-decoration: underline; }
+.klasse { font-weight: 700; }
+.marke { display: inline-block; border-radius: 10px; padding: 0 7px; font-size: 11.5px; font-weight: 700; }
+.marke.oob { background: var(--oob); color: #fff; }
+.marke.hf { background: var(--akzent); color: #fff; }
+.marke.ohne { background: var(--gedaempft); color: #fff; }
+.ok { color: var(--gut); font-weight: 700; }
+.falsch { color: var(--oob); font-weight: 700; }
+
+/* ---------- Kennzahlen ---------- */
+.kennzahlen { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 10px; }
+.kennzahl { border: 2px solid var(--rand); border-radius: 8px; padding: 6px 12px; min-width: 240px; }
+.kennzahl.test { border-color: var(--akzent); }
+.kennzahl.oobk { border-color: var(--oob); }
+.kennzahl .gross { font-size: 20px; font-weight: 700; }
+.kennzahl .titel { font-weight: 700; font-size: 13px; }
+
+/* ---------- Balken ---------- */
+.balken-liste { display: grid; grid-template-columns: max-content 1fr max-content; gap: 4px 8px; align-items: center; font-size: 12.5px; }
+.balken-spur { background: var(--rand-hell); border-radius: 3px; height: 16px; position: relative; }
+.balken { height: 100%; border-radius: 3px; background: var(--akzent); }
+.balken.oob { background: var(--oob); }
+.balken.erw { position: absolute; top: -2px; bottom: -2px; width: 0; border-left: 2px dashed var(--text); background: none; }
+.histogramme { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+@media (max-width: 900px) { .histogramme { grid-template-columns: 1fr; } }
+
+/* ---------- Bäume ---------- */
+.baum-wahl { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 8px; }
+.baeume { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.baeume.einzeln { grid-template-columns: 1fr; }
+.baum-karte { border: 1px solid var(--rand); border-radius: 8px; padding: 6px 8px; min-width: 0; }
+.baum-karte h3 { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+.baum-karte svg { width: 100%; height: auto; display: block; }
+.legende { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--gedaempft); margin-top: 8px; }
+
+/* ---------- Testpunkte ---------- */
+.testpunkte { display: flex; flex-direction: column; gap: 4px; padding: 4px; }
+.testpunkt {
+  text-align: left; display: grid; grid-template-columns: 4.2em 1fr auto; gap: 8px; align-items: baseline;
+  padding: 4px 8px; font-size: 12.5px;
+}
+.testpunkt[aria-pressed=true] { border: 2px solid var(--akzent); background: var(--akzent-bg); font-weight: 700; }
+.vorhersage-rahmen { display: grid; grid-template-columns: minmax(260px, 1fr) minmax(320px, 1.4fr); gap: 12px; }
+@media (max-width: 1100px) { .vorhersage-rahmen { grid-template-columns: 1fr; } }
+.ergebnis { border: 2px solid var(--akzent); border-radius: 8px; padding: 8px 12px; background: var(--akzent-bg); margin-bottom: 8px; }
+.ergebnis .gross { font-size: 16px; font-weight: 700; }
+.gleichstand { border: 2px solid var(--warn-rand); background: var(--warn-bg); border-radius: 6px; padding: 6px 10px; margin-top: 6px; }
+
+/* ---------- Dialoge ---------- */
+dialog {
+  border: none; border-radius: 10px; padding: 20px 26px; max-width: 760px; width: calc(100% - 40px);
+  max-height: 88vh; box-shadow: 0 8px 32px rgba(0, 0, 0, 0.25);
+}
+dialog::backdrop { background: rgba(31, 35, 40, 0.5); }
+dialog h2 { font-size: 17px; }
+dialog h3 { color: var(--akzent); margin: 16px 0 4px; font-size: 14px; }
+dialog p { margin: 4px 0 8px; }
+dialog table td, dialog table th { white-space: normal; text-align: left; vertical-align: top; }
+.dialog-kopf { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.dialog-fuss { display: flex; gap: 10px; justify-content: flex-end; margin-top: 14px; }
+.fehlerliste li { margin-bottom: 3px; }
+.fusszeile { margin-top: 16px; font-size: 12px; color: var(--gedaempft); }
+</style>
+</head>
+<body>
+
+<header class="kopf">
+  <div>
+    <h1>Random-Forest-Lern-App</h1>
+    <div class="untertitel" id="untertitel"></div>
+  </div>
+  <div class="rechts">
+    <span id="status" role="status" aria-live="polite"></span>
+    <button type="button" id="info-knopf" class="primaer">ⓘ Erklärungen und Grenzen</button>
+  </div>
+</header>
+
+<section class="steuerung" aria-label="Einstellungen">
+  <fieldset>
+    <legend>Daten</legend>
+    <div class="zeilen">
+      <label for="datenquelle">Datenquelle</label>
+      <div class="wert">
+        <select id="datenquelle">
+          <option value="auswahl">Iris-Auswahl (25 Punkte)</option>
+          <option value="iris">Iris (150 Punkte)</option>
+        </select>
+      </div>
+      <span></span>
+      <div class="wert">
+        <button type="button" id="csv-knopf">CSV-Datei laden …</button>
+        <input type="file" id="csv-datei" accept=".csv,text/csv" hidden>
+      </div>
+    </div>
+    <div class="info-zeile" id="daten-info"></div>
+  </fieldset>
+
+  <fieldset>
+    <legend>Aufteilung (<code>train_test_split</code>)</legend>
+    <div class="zeilen">
+      <label for="testanteil">Testanteil (<code>test_size</code>)</label>
+      <div class="wert"><input type="number" id="testanteil" class="kurz" min="10" max="50" step="1"> %
+        <span class="hinweis">10–50 %, stratifiziert</span></div>
+      <label for="aufteilungs-seed">Aufteilungs-Seed (<code>random_state</code>)</label>
+      <div class="wert"><input type="number" id="aufteilungs-seed" min="0" max="4294967295" step="1"></div>
+    </div>
+    <div class="info-zeile" id="aufteilung-info"></div>
+  </fieldset>
+
+  <fieldset>
+    <legend>Wald (<code>RandomForestClassifier</code>)</legend>
+    <div class="zeilen wald-zeilen">
+      <label for="anzahl-baeume">Baumanzahl (<code>n_estimators</code>)</label>
+      <div class="wert"><select id="anzahl-baeume"></select></div>
+      <div class="zusatz"><span class="std">scikit-learn-Standard: 100</span> <span class="hinweis" id="hinweis-ungerade">Nur ungerade Zahlen: Das schließt Gleichstände aus, aber nur bei zwei Klassen und reinen Blättern.</span></div>
+
+      <label for="max-features">Merkmale je Split (<code>max_features</code>)</label>
+      <div class="wert">
+        <select id="max-features">
+          <option value="sqrt">sqrt (Standard)</option>
+          <option value="log2">log2</option>
+          <option value="alle">alle (= Bagging)</option>
+          <option value="zahl">Zahl …</option>
+        </select>
+        <label class="sr-only" for="max-features-zahl">Anzahl Merkmale je Split</label>
+        <input type="number" id="max-features-zahl" class="kurz" min="1" step="1" hidden>
+      </div>
+      <div class="zusatz"><span class="std">scikit-learn-Standard: sqrt</span> <span class="hinweis" id="max-features-info"></span></div>
+
+      <label for="kriterium">Kriterium (<code>criterion</code>)</label>
+      <div class="wert">
+        <select id="kriterium">
+          <option value="gini">Gini (Standard)</option>
+          <option value="entropie">Entropie (entropy)</option>
+        </select>
+      </div>
+      <div class="zusatz"><span class="std">scikit-learn-Standard: gini</span> </div>
+
+      <label for="max-tiefe">Maximaltiefe (<code>max_depth</code>)</label>
+      <div class="wert">
+        <select id="max-tiefe">
+          <option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option>
+        </select>
+      </div>
+      <div class="zusatz"><span class="std">scikit-learn-Standard: None (unbegrenzt)</span> <span class="hinweis">Hier gedeckelt auf 1–4, damit die Bäume lesbar bleiben. Blätter sind deshalb oft nicht rein.</span></div>
+
+      <label for="wald-seed">Wald-Seed (<code>random_state</code>)</label>
+      <div class="wert">
+        <input type="number" id="wald-seed" min="0" max="4294967295" step="1">
+        <button type="button" id="neu-ziehen" class="primaer">↻ Neu ziehen</button>
+      </div>
+      <div class="zusatz"><span class="hinweis">„Neu ziehen“ wählt einen neuen Wald-Seed. Die Aufteilung bleibt.</span></div>
+    </div>
+  </fieldset>
+</section>
+
+<main class="raster">
+  <section class="panel breit" id="panel-stichprobe" aria-labelledby="h-stichprobe"></section>
+  <section class="panel breit" id="panel-baeume" aria-labelledby="h-baeume"></section>
+  <section class="panel breit" id="panel-vorhersage" aria-labelledby="h-vorhersage"></section>
+  <section class="panel" id="panel-oob" aria-labelledby="h-oob"></section>
+  <section class="panel" id="panel-histogramm" aria-labelledby="h-histogramm"></section>
+</main>
+
+<p class="fusszeile" id="quelle"></p>
+
+<!-- Infodialog (F-9, AK-29) -->
+<dialog id="info-dialog" aria-labelledby="info-titel">
+  <div class="dialog-kopf">
+    <h2 id="info-titel">Was zeigt diese App?</h2>
+    <button type="button" data-schliessen>✕ Schließen</button>
+  </div>
+
+  <h3>L1 · Bootstrap: Ziehen mit Zurücklegen</h3>
+  <p>Für jeden Baum wird n-mal <strong>mit Zurücklegen</strong> aus den n Trainingspunkten gezogen. Manche Punkte kommen mehrfach vor, andere gar nicht. Die Wahrscheinlichkeit, dass ein Punkt nie gezogen wird, ist (1 − 1/n)<sup>n</sup> ≈ e<sup>−1</sup> ≈ 36,8 %. Im Mittel liegen also ≈ 63,2 % der verschiedenen Punkte in einer Stichprobe. Die übrigen ≈ 36,8 % heißen <strong>Out-of-Bag (OOB)</strong>.</p>
+
+  <h3>L2 · Ein Baum pro Stichprobe</h3>
+  <p>Jeder Baum lernt nur aus seiner Stichprobe. An jedem Knoten wird der Split gesucht, der das Splitkriterium am stärksten senkt: Gini = 1 − Σ p<sub>k</sub>² oder Entropie = −Σ p<sub>k</sub> log₂ p<sub>k</sub>. Ein mehrfach gezogener Punkt zählt mit seiner <strong>Ziehhäufigkeit als Gewicht</strong>: w im Knoten ist die Summe dieser Gewichte. Kandidatenschwellen liegen in der Mitte zwischen benachbarten Werten; Wert ≤ Schwelle geht nach links.</p>
+
+  <h3>L3 · Zweite Zufallsquelle: <code>max_features</code></h3>
+  <p>An jedem Knoten wird nur eine zufällige Teilmenge der Merkmale geprüft (bei „sqrt“ ⌊√p⌋, bei Iris 2 von 4). Die Kandidaten werden an jedem Knoten neu gezogen. Erst dadurch wird aus Bagging ein <strong>Random Forest</strong>. Sind alle gezogenen Merkmale im Knoten konstant, wird weitergezogen. Bei gleich guten Splits gewinnt der zuerst bewertete; weil die Reihenfolge der Merkmale zufällig ist, entscheidet bei Gleichstand der Zufall.</p>
+
+  <h3>L4 · Dekorrelation</h3>
+  <p>Ohne Merkmalszufall (<code>max_features</code> = alle) wählt fast jeder Baum dasselbe dominante Merkmal an der Wurzel, bei Iris Petal-Länge oder Petal-Breite. Die Bäume ähneln sich, ihre Fehler auch. Das Wurzel-Histogramm vergleicht zwei Wälder mit <em>identischen</em> Stichproben, die sich nur in <code>max_features</code> unterscheiden: Mit Merkmalszufall kommen auch andere Merkmale an die Wurzel.</p>
+
+  <h3>L5 · Aggregation und Gleichstände</h3>
+  <p>Wie scikit-learn mittelt die App die <strong>Klassenwahrscheinlichkeiten</strong> der Blätter aller B Bäume (keine harte Mehrheitsabstimmung). Vorhergesagt wird die Klasse mit dem höchsten Mittelwert; bei Gleichstand die erste in Klassenreihenfolge (alphabetisch nach Zeichencode). Die Baumanzahl ist ungerade. Das verhindert Gleichstände aber nur bei <strong>zwei Klassen und reinen Blättern</strong>: Bei drei Klassen können sich z. B. 3 Bäume auf drei Klassen verteilen, und unreine Blätter (Anteile wie 0,7/0,3) können sich zu genau 0,5/0,5 mitteln.</p>
+
+  <h3>L6 · OOB-Schätzung und Testmenge</h3>
+  <p>Jeder Trainingspunkt wird nur von den Bäumen vorhergesagt, die ihn <strong>nicht</strong> gesehen haben. Die OOB-Genauigkeit schätzt so den Generalisierungsfehler ohne eigenen Validierungssplit. Sie bleibt aber eine Schätzung auf der Trainingsmenge und nutzt je Punkt nur einen Teil der Bäume (im Mittel ≈ 36,8 % von B). Die <strong>Testmenge</strong> ist davon getrennt: Sie geht nie in Stichproben, Splits oder die OOB-Auswertung ein und prüft den ganzen Wald auf unbekannten Daten.</p>
+
+  <h3>Grenzen dieser App</h3>
+  <p>Die App vereinfacht bewusst. Die folgende Tabelle zeigt das Delta zur Produktion:</p>
+  <table>
+    <thead><tr><th>ID</th><th>Vereinfachung</th><th>Entsprechung in scikit-learn</th><th>Grund</th></tr></thead>
+    <tbody>
+      <tr><td>A-1</td><td>Baumanzahl nur ungerade, 3–51, Standard 25</td><td><code>n_estimators</code>, Standard 100</td><td>Überschaubarkeit; Gleichstände (L5)</td></tr>
+      <tr><td>A-2</td><td>Maximaltiefe nach oben gedeckelt: 1–4, Standard 3</td><td><code>max_depth</code>, Standard unbegrenzt (None)</td><td>Lesbare Bäume; Blätter sind deshalb oft nicht rein</td></tr>
+      <tr><td>A-3</td><td>Punkte ohne OOB-Baum werden aus der OOB-Genauigkeit ausgeschlossen und gekennzeichnet</td><td>rechnet sie mit einem Nullvektor ein (also als erste Klasse) und gibt eine Warnung aus</td><td>Fachliche Korrektheit</td></tr>
+      <tr><td>A-4</td><td><code>min_samples_split</code> = 2 und <code>min_samples_leaf</code> = 1 fest</td><td>einstellbar</td><td>Fokus auf L1–L6</td></tr>
+      <tr><td>A-5</td><td>Kein <code>max_samples</code>, kein <code>class_weight</code>, kein <code>bootstrap=False</code></td><td>einstellbar</td><td>Fokus auf L1–L6</td></tr>
+      <tr><td>A-6</td><td>Nur numerische Merkmale, keine fehlenden Werte</td><td>Behandlung fehlender Werte ist eingebaut</td><td>Aufgabe der Preprocessing-App</td></tr>
+      <tr><td>A-7</td><td>Rechnet im Browser, Datensätze bis 5000 Zeilen</td><td>skaliert auf große Datenmengen, parallelisiert</td><td>Didaktischer Rahmen</td></tr>
+    </tbody>
+  </table>
+
+  <h3>CSV-Format</h3>
+  <p>UTF-8, Komma als Feldtrenner, Punkt als Dezimaltrenner, erste Zeile = Kopfzeile, letzte Spalte = Klassenlabel, alle anderen Spalten numerisch, keine fehlenden Werte. 2–20 Merkmale, 2–8 Klassen, 10–5000 Zeilen, je Klasse mindestens 2 Zeilen. Die Aufbereitung (Kennnummern entfernen, Kategorien kodieren, fehlende Werte) ist Aufgabe der Preprocessing-App.</p>
+
+  <h3>Quelle</h3>
+  <p id="info-quelle"></p>
+  <div class="dialog-fuss"><button type="button" data-schliessen>Schließen</button></div>
+</dialog>
+
+<!-- CSV-Fehler (AK-21) -->
+<dialog id="fehler-dialog" aria-labelledby="fehler-titel">
+  <h2 id="fehler-titel">CSV-Datei nicht übernommen</h2>
+  <div id="fehler-inhalt"></div>
+  <p class="hinweis">Die bisherigen Daten und Einstellungen bleiben unverändert.</p>
+  <div class="dialog-fuss"><button type="button" data-schliessen>OK</button></div>
+</dialog>
+
+<!-- Kennnummern-Warnung (AK-22) -->
+<dialog id="warn-dialog" aria-labelledby="warn-titel">
+  <h2 id="warn-titel">Vermutlich eine Kennnummern-Spalte</h2>
+  <div id="warn-inhalt"></div>
+  <p>Eine Kennnummer trägt keine Information über die Klasse, kann aber zufällig gut trennen. Besser in der Preprocessing-App entfernen.</p>
+  <div class="dialog-fuss">
+    <button type="button" id="warn-abbrechen">Abbrechen</button>
+    <button type="button" id="warn-uebernehmen" class="primaer">Trotzdem übernehmen</button>
+  </div>
+</dialog>
+
+<script>
+/* ===== daten_iris.js ===== */
+/* Iris-Daten: R. A. Fisher (1936), UCI Machine Learning Repository (CC BY 4.0).
+   Korrigierte Fassung wie in scikit-learn (Zeilen 35 und 38 nach Fisher 1936 berichtigt).
+   Iris-Auswahl: die 25 Punkte der Bagging-Demo (bestand/bagging_demo_iris.html). */
+"use strict";
+const DatenIris = (() => {
+  const MERKMALE = ["Sepal-Länge", "Sepal-Breite", "Petal-Länge", "Petal-Breite"];
+  const KLASSEN = ["setosa", "versicolor", "virginica"];
+  const QUELLE = "Iris-Daten: R. A. Fisher (1936), über das UCI Machine Learning Repository (CC BY 4.0)";
+
+  // je Zeile: 4 Merkmalswerte (cm), Klassenindex
+  const IRIS = [
+    [5.1, 3.5, 1.4, 0.2, 0],
+    [4.9, 3, 1.4, 0.2, 0],
+    [4.7, 3.2, 1.3, 0.2, 0],
+    [4.6, 3.1, 1.5, 0.2, 0],
+    [5, 3.6, 1.4, 0.2, 0],
+    [5.4, 3.9, 1.7, 0.4, 0],
+    [4.6, 3.4, 1.4, 0.3, 0],
+    [5, 3.4, 1.5, 0.2, 0],
+    [4.4, 2.9, 1.4, 0.2, 0],
+    [4.9, 3.1, 1.5, 0.1, 0],
+    [5.4, 3.7, 1.5, 0.2, 0],
+    [4.8, 3.4, 1.6, 0.2, 0],
+    [4.8, 3, 1.4, 0.1, 0],
+    [4.3, 3, 1.1, 0.1, 0],
+    [5.8, 4, 1.2, 0.2, 0],
+    [5.7, 4.4, 1.5, 0.4, 0],
+    [5.4, 3.9, 1.3, 0.4, 0],
+    [5.1, 3.5, 1.4, 0.3, 0],
+    [5.7, 3.8, 1.7, 0.3, 0],
+    [5.1, 3.8, 1.5, 0.3, 0],
+    [5.4, 3.4, 1.7, 0.2, 0],
+    [5.1, 3.7, 1.5, 0.4, 0],
+    [4.6, 3.6, 1, 0.2, 0],
+    [5.1, 3.3, 1.7, 0.5, 0],
+    [4.8, 3.4, 1.9, 0.2, 0],
+    [5, 3, 1.6, 0.2, 0],
+    [5, 3.4, 1.6, 0.4, 0],
+    [5.2, 3.5, 1.5, 0.2, 0],
+    [5.2, 3.4, 1.4, 0.2, 0],
+    [4.7, 3.2, 1.6, 0.2, 0],
+    [4.8, 3.1, 1.6, 0.2, 0],
+    [5.4, 3.4, 1.5, 0.4, 0],
+    [5.2, 4.1, 1.5, 0.1, 0],
+    [5.5, 4.2, 1.4, 0.2, 0],
+    [4.9, 3.1, 1.5, 0.2, 0],
+    [5, 3.2, 1.2, 0.2, 0],
+    [5.5, 3.5, 1.3, 0.2, 0],
+    [4.9, 3.6, 1.4, 0.1, 0],
+    [4.4, 3, 1.3, 0.2, 0],
+    [5.1, 3.4, 1.5, 0.2, 0],
+    [5, 3.5, 1.3, 0.3, 0],
+    [4.5, 2.3, 1.3, 0.3, 0],
+    [4.4, 3.2, 1.3, 0.2, 0],
+    [5, 3.5, 1.6, 0.6, 0],
+    [5.1, 3.8, 1.9, 0.4, 0],
+    [4.8, 3, 1.4, 0.3, 0],
+    [5.1, 3.8, 1.6, 0.2, 0],
+    [4.6, 3.2, 1.4, 0.2, 0],
+    [5.3, 3.7, 1.5, 0.2, 0],
+    [5, 3.3, 1.4, 0.2, 0],
+    [7, 3.2, 4.7, 1.4, 1],
+    [6.4, 3.2, 4.5, 1.5, 1],
+    [6.9, 3.1, 4.9, 1.5, 1],
+    [5.5, 2.3, 4, 1.3, 1],
+    [6.5, 2.8, 4.6, 1.5, 1],
+    [5.7, 2.8, 4.5, 1.3, 1],
+    [6.3, 3.3, 4.7, 1.6, 1],
+    [4.9, 2.4, 3.3, 1, 1],
+    [6.6, 2.9, 4.6, 1.3, 1],
+    [5.2, 2.7, 3.9, 1.4, 1],
+    [5, 2, 3.5, 1, 1],
+    [5.9, 3, 4.2, 1.5, 1],
+    [6, 2.2, 4, 1, 1],
+    [6.1, 2.9, 4.7, 1.4, 1],
+    [5.6, 2.9, 3.6, 1.3, 1],
+    [6.7, 3.1, 4.4, 1.4, 1],
+    [5.6, 3, 4.5, 1.5, 1],
+    [5.8, 2.7, 4.1, 1, 1],
+    [6.2, 2.2, 4.5, 1.5, 1],
+    [5.6, 2.5, 3.9, 1.1, 1],
+    [5.9, 3.2, 4.8, 1.8, 1],
+    [6.1, 2.8, 4, 1.3, 1],
+    [6.3, 2.5, 4.9, 1.5, 1],
+    [6.1, 2.8, 4.7, 1.2, 1],
+    [6.4, 2.9, 4.3, 1.3, 1],
+    [6.6, 3, 4.4, 1.4, 1],
+    [6.8, 2.8, 4.8, 1.4, 1],
+    [6.7, 3, 5, 1.7, 1],
+    [6, 2.9, 4.5, 1.5, 1],
+    [5.7, 2.6, 3.5, 1, 1],
+    [5.5, 2.4, 3.8, 1.1, 1],
+    [5.5, 2.4, 3.7, 1, 1],
+    [5.8, 2.7, 3.9, 1.2, 1],
+    [6, 2.7, 5.1, 1.6, 1],
+    [5.4, 3, 4.5, 1.5, 1],
+    [6, 3.4, 4.5, 1.6, 1],
+    [6.7, 3.1, 4.7, 1.5, 1],
+    [6.3, 2.3, 4.4, 1.3, 1],
+    [5.6, 3, 4.1, 1.3, 1],
+    [5.5, 2.5, 4, 1.3, 1],
+    [5.5, 2.6, 4.4, 1.2, 1],
+    [6.1, 3, 4.6, 1.4, 1],
+    [5.8, 2.6, 4, 1.2, 1],
+    [5, 2.3, 3.3, 1, 1],
+    [5.6, 2.7, 4.2, 1.3, 1],
+    [5.7, 3, 4.2, 1.2, 1],
+    [5.7, 2.9, 4.2, 1.3, 1],
+    [6.2, 2.9, 4.3, 1.3, 1],
+    [5.1, 2.5, 3, 1.1, 1],
+    [5.7, 2.8, 4.1, 1.3, 1],
+    [6.3, 3.3, 6, 2.5, 2],
+    [5.8, 2.7, 5.1, 1.9, 2],
+    [7.1, 3, 5.9, 2.1, 2],
+    [6.3, 2.9, 5.6, 1.8, 2],
+    [6.5, 3, 5.8, 2.2, 2],
+    [7.6, 3, 6.6, 2.1, 2],
+    [4.9, 2.5, 4.5, 1.7, 2],
+    [7.3, 2.9, 6.3, 1.8, 2],
+    [6.7, 2.5, 5.8, 1.8, 2],
+    [7.2, 3.6, 6.1, 2.5, 2],
+    [6.5, 3.2, 5.1, 2, 2],
+    [6.4, 2.7, 5.3, 1.9, 2],
+    [6.8, 3, 5.5, 2.1, 2],
+    [5.7, 2.5, 5, 2, 2],
+    [5.8, 2.8, 5.1, 2.4, 2],
+    [6.4, 3.2, 5.3, 2.3, 2],
+    [6.5, 3, 5.5, 1.8, 2],
+    [7.7, 3.8, 6.7, 2.2, 2],
+    [7.7, 2.6, 6.9, 2.3, 2],
+    [6, 2.2, 5, 1.5, 2],
+    [6.9, 3.2, 5.7, 2.3, 2],
+    [5.6, 2.8, 4.9, 2, 2],
+    [7.7, 2.8, 6.7, 2, 2],
+    [6.3, 2.7, 4.9, 1.8, 2],
+    [6.7, 3.3, 5.7, 2.1, 2],
+    [7.2, 3.2, 6, 1.8, 2],
+    [6.2, 2.8, 4.8, 1.8, 2],
+    [6.1, 3, 4.9, 1.8, 2],
+    [6.4, 2.8, 5.6, 2.1, 2],
+    [7.2, 3, 5.8, 1.6, 2],
+    [7.4, 2.8, 6.1, 1.9, 2],
+    [7.9, 3.8, 6.4, 2, 2],
+    [6.4, 2.8, 5.6, 2.2, 2],
+    [6.3, 2.8, 5.1, 1.5, 2],
+    [6.1, 2.6, 5.6, 1.4, 2],
+    [7.7, 3, 6.1, 2.3, 2],
+    [6.3, 3.4, 5.6, 2.4, 2],
+    [6.4, 3.1, 5.5, 1.8, 2],
+    [6, 3, 4.8, 1.8, 2],
+    [6.9, 3.1, 5.4, 2.1, 2],
+    [6.7, 3.1, 5.6, 2.4, 2],
+    [6.9, 3.1, 5.1, 2.3, 2],
+    [5.8, 2.7, 5.1, 1.9, 2],
+    [6.8, 3.2, 5.9, 2.3, 2],
+    [6.7, 3.3, 5.7, 2.5, 2],
+    [6.7, 3, 5.2, 2.3, 2],
+    [6.3, 2.5, 5, 1.9, 2],
+    [6.5, 3, 5.2, 2, 2],
+    [6.2, 3.4, 5.4, 2.3, 2],
+    [5.9, 3, 5.1, 1.8, 2]
+  ];
+
+  const AUSWAHL = [
+    [5.1, 3.5, 1.4, 0.2, 0],
+    [4.9, 3, 1.4, 0.2, 0],
+    [4.7, 3.2, 1.3, 0.2, 0],
+    [5, 3.6, 1.4, 0.2, 0],
+    [5.4, 3.9, 1.7, 0.4, 0],
+    [4.6, 3.4, 1.4, 0.3, 0],
+    [5.8, 4, 1.2, 0.2, 0],
+    [4.4, 2.9, 1.4, 0.2, 0],
+    [7, 3.2, 4.7, 1.4, 1],
+    [6.4, 3.2, 4.5, 1.5, 1],
+    [6.9, 3.1, 4.9, 1.5, 1],
+    [5.5, 2.3, 4, 1.3, 1],
+    [6.5, 2.8, 4.6, 1.5, 1],
+    [5.7, 2.8, 4.5, 1.3, 1],
+    [6.3, 3.3, 4.7, 1.6, 1],
+    [4.9, 2.4, 3.3, 1, 1],
+    [6.6, 2.9, 4.6, 1.3, 1],
+    [6.3, 3.3, 6, 2.5, 2],
+    [5.8, 2.7, 5.1, 1.9, 2],
+    [7.1, 3, 5.9, 2.1, 2],
+    [6.3, 2.9, 5.6, 1.8, 2],
+    [6.5, 3, 5.8, 2.2, 2],
+    [7.6, 3, 6.6, 2.1, 2],
+    [4.9, 2.5, 4.5, 1.7, 2],
+    [6.7, 3.1, 5.6, 2.4, 2]
+  ];
+
+  function alsDatensatz(name, zeilen) {
+    return {
+      name,
+      merkmale: MERKMALE.slice(),
+      klassen: KLASSEN.slice(),
+      X: zeilen.map(z => z.slice(0, 4)),
+      y: zeilen.map(z => z[4]),
+    };
+  }
+
+  return {
+    QUELLE,
+    irisAuswahl: () => alsDatensatz("Iris-Auswahl (25 Punkte)", AUSWAHL),
+    iris: () => alsDatensatz("Iris (150 Punkte)", IRIS),
+  };
+})();
+if (typeof module !== "undefined") module.exports = DatenIris;
+</script>
+<script>
+/* ===== zufall.js ===== */
+/* Zufall: seedbarer Zufallsgenerator (Mulberry32), Seed-Ableitung und Mischen.
+   Keine Seiteneffekte, kein DOM. */
+"use strict";
+const Zufall = (() => {
+  /** Mulberry32: liefert eine Funktion, die Werte in [0, 1) erzeugt. */
+  function erzeuge(seed) {
+    let s = seed >>> 0;
+    return function () {
+      s = (s + 0x6D2B79F5) >>> 0;
+      let t = Math.imul(s ^ (s >>> 15), 1 | s);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  /** Abschlussmischung (MurmurHash3 fmix32): verteilt Bits gleichmäßig. */
+  function fmix32(h) {
+    h ^= h >>> 16;
+    h = Math.imul(h, 0x85EBCA6B);
+    h ^= h >>> 13;
+    h = Math.imul(h, 0xC2B2AE35);
+    h ^= h >>> 16;
+    return h >>> 0;
+  }
+
+  /** Leitet aus einem Seed und beliebigen Teilen (Text, Zahl) einen neuen 32-Bit-Seed ab.
+      Gleiche Eingaben liefern immer denselben Seed; verschiedene Teile ergeben getrennte Zufallsströme. */
+  function ableiten(seed, ...teile) {
+    let h = fmix32((seed >>> 0) ^ 0x9E3779B9);
+    for (const teil of teile) {
+      const text = String(teil) + "\u0000";   // Trennzeichen: ("a", 1) ≠ ("a1")
+      for (let i = 0; i < text.length; i++) {
+        h ^= text.charCodeAt(i);
+        h = Math.imul(h, 0x01000193);          // FNV-1a-Schritt
+      }
+      h = fmix32(h);
+    }
+    return h >>> 0;
+  }
+
+  /** Ganze Zahl gleichverteilt aus 0 … n−1. */
+  function ganzzahl(rng, n) {
+    return Math.floor(rng() * n);
+  }
+
+  /** Fisher-Yates: liefert eine gemischte Kopie des Feldes. */
+  function mische(rng, feld) {
+    const a = feld.slice();
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = ganzzahl(rng, i + 1);
+      const tmp = a[i]; a[i] = a[j]; a[j] = tmp;
+    }
+    return a;
+  }
+
+  return { erzeuge, ableiten, ganzzahl, mische };
+})();
+if (typeof module !== "undefined") module.exports = Zufall;
+</script>
+<script>
+/* ===== csv.js ===== */
+/* Csv: Einlesen und Prüfen einer CSV-Datei im Standardformat (Spec Abschnitt 5, S-01 bis S-08).
+   Keine Seiteneffekte, kein DOM. */
+"use strict";
+const Csv = (() => {
+  const GRENZEN = { merkmaleMin: 2, merkmaleMax: 20, klassenMin: 2, klassenMax: 8, zeilenMin: 10, zeilenMax: 5000, jeKlasseMin: 2 };
+  const MAX_ANGEZEIGT = 10;
+  const ZAHL = /^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$/;
+
+  /** Zerlegt den Text nach RFC 4180 in Datensätze.
+      Liefert { saetze: [{ zeile, felder, leer }], fehler: [] }; zeile = Dateizeile, in der der Datensatz beginnt. */
+  function zerlege(text) {
+    const saetze = [], fehler = [];
+    let felder = [], feld = "", inAnf = false, warAnf = false, nachAnf = false;
+    let zeile = 1, startZeile = 1, i = 0;
+    const n = text.length;
+
+    function feldEnde() { felder.push(feld); feld = ""; warAnf = false; nachAnf = false; }
+    function satzEnde() {
+      feldEnde();
+      const leer = felder.length === 1 && felder[0] === "" && !satzHatteAnf;
+      saetze.push({ zeile: startZeile, felder, leer });
+      felder = []; satzHatteAnf = false;
+    }
+    let satzHatteAnf = false;
+
+    while (i < n) {
+      const c = text[i];
+      if (inAnf) {
+        if (c === '"') {
+          if (text[i + 1] === '"') { feld += '"'; i += 2; continue; }
+          inAnf = false; nachAnf = true; i++; continue;
+        }
+        if (c === "\n") zeile++;
+        feld += c; i++; continue;
+      }
+      if (c === '"') {
+        if (feld === "" && !warAnf) { inAnf = true; warAnf = true; satzHatteAnf = true; i++; continue; }
+        fehler.push({ zeile, spalte: felder.length + 1, grund: "Anführungszeichen mitten im Feld (ganzes Feld in Anführungszeichen setzen, innere verdoppeln)" });
+        feld += c; i++; continue;
+      }
+      if (c === ",") { feldEnde(); i++; continue; }
+      if (c === "\r" && text[i + 1] === "\n") { satzEnde(); zeile++; startZeile = zeile; i += 2; continue; }
+      if (c === "\n") { satzEnde(); zeile++; startZeile = zeile; i++; continue; }
+      if (nachAnf) {
+        fehler.push({ zeile, spalte: felder.length + 1, grund: "Zeichen nach dem schließenden Anführungszeichen" });
+        nachAnf = false;
+      }
+      feld += c; i++;
+    }
+    if (inAnf) fehler.push({ zeile: startZeile, spalte: felder.length + 1, grund: "Anführungszeichen wird nicht geschlossen" });
+    // Letzter Datensatz ohne abschließenden Zeilenumbruch
+    if (feld !== "" || felder.length > 0 || warAnf) satzEnde();
+    return { saetze, fehler };
+  }
+
+  function formatiere(f) {
+    const ort = f.zeile === 0 ? "Datei" : f.zeile === 1 && f.kopf ? "Kopfzeile" : `Zeile ${f.zeile}`;
+    const spalte = f.spalte == null ? "" : (typeof f.spalte === "number" ? `, Spalte ${f.spalte}` : `, Spalte ‚${f.spalte}‘`);
+    return `${ort}${spalte}: ${f.grund}`;
+  }
+
+  function anzeigeWert(w) { return w.length > 20 ? w.slice(0, 20) + "…" : w; }
+
+  /** Prüft und übernimmt einen CSV-Text. Liefert { ok, datensatz, fehler[], fehlerGesamt, warnungen[] }.
+      fehler enthält höchstens zehn Einträge { zeile, spalte, grund, text } (AK-21). */
+  function lese(text, name = "CSV-Datei") {
+    const alle = [];
+    const warnungen = [];
+    if (text.charCodeAt(0) === 0xFEFF) text = text.slice(1);   // S-01: BOM zulässig
+
+    const { saetze, fehler: zerlegeFehler } = zerlege(text);
+    alle.push(...zerlegeFehler);
+
+    // Leere Zeilen nur am Dateiende (S-06)
+    let ende = saetze.length;
+    while (ende > 0 && saetze[ende - 1].leer) ende--;
+    const inhalt = saetze.slice(0, ende);
+
+    if (inhalt.length === 0) {
+      alle.push({ zeile: 0, spalte: null, grund: "Die Datei ist leer." });
+      return ergebnis(alle, null, warnungen);
+    }
+
+    // Kopfzeile (S-03)
+    const kopf = inhalt[0];
+    const namen = kopf.felder;
+    const gesehen = new Map();
+    namen.forEach((nm, j) => {
+      if (nm.trim() === "") alle.push({ zeile: kopf.zeile, kopf: true, spalte: j + 1, grund: "Name fehlt" });
+      else if (gesehen.has(nm)) alle.push({ zeile: kopf.zeile, kopf: true, spalte: j + 1, grund: `Name ‚${nm}‘ kommt doppelt vor (schon in Spalte ${gesehen.get(nm) + 1})` });
+      else gesehen.set(nm, j);
+    });
+    const spalten = namen.length;
+    const p = spalten - 1;
+    if (p < GRENZEN.merkmaleMin || p > GRENZEN.merkmaleMax) {
+      alle.push({ zeile: 0, spalte: null, grund: `${p} Merkmalsspalten gefunden, zulässig sind ${GRENZEN.merkmaleMin}–${GRENZEN.merkmaleMax} (letzte Spalte = Klassenlabel)` });
+    }
+    const spaltenName = j => (namen[j] && namen[j].trim() !== "" ? namen[j] : j + 1);
+
+    // Datenzeilen
+    const X = [], labels = [];
+    let gueltig = true;
+    for (let r = 1; r < inhalt.length; r++) {
+      const satz = inhalt[r];
+      if (satz.leer) {
+        alle.push({ zeile: satz.zeile, spalte: null, grund: "leere Zeile (nur am Dateiende zulässig)" });
+        gueltig = false; continue;
+      }
+      if (satz.felder.length !== spalten) {
+        alle.push({ zeile: satz.zeile, spalte: null, grund: `${satz.felder.length} statt ${spalten} Felder` });
+        gueltig = false; continue;
+      }
+      const x = new Array(p);
+      for (let j = 0; j < p; j++) {
+        const w = satz.felder[j];
+        let grund = null;
+        if (w === "") grund = "Wert fehlt";
+        else if (!ZAHL.test(w)) {
+          grund = `‚${anzeigeWert(w)}‘ ist keine Zahl`;
+          if (/^[+-]?\d+,\d+$/.test(w.trim())) grund += " (Dezimalpunkt verwenden)";
+          else if (w !== w.trim()) grund += " (Leerzeichen entfernen)";
+        } else if (!Number.isFinite(Number(w))) grund = `‚${anzeigeWert(w)}‘ ist zu groß`;
+        if (grund) { alle.push({ zeile: satz.zeile, spalte: spaltenName(j), grund }); gueltig = false; }
+        else x[j] = Number(w);
+      }
+      const label = satz.felder[p];
+      if (label.trim() === "") { alle.push({ zeile: satz.zeile, spalte: spaltenName(p), grund: "Klassenlabel fehlt" }); gueltig = false; }
+      X.push(x); labels.push(label);
+    }
+
+    // Grenzen (S-07)
+    const N = inhalt.length - 1;
+    if (N < GRENZEN.zeilenMin || N > GRENZEN.zeilenMax) {
+      alle.push({ zeile: 0, spalte: null, grund: `${N} Datenzeilen gefunden, zulässig sind ${GRENZEN.zeilenMin}–${GRENZEN.zeilenMax}` });
+    }
+    const anzahl = new Map();
+    for (const l of labels) if (l.trim() !== "") anzahl.set(l, (anzahl.get(l) || 0) + 1);
+    const klassen = [...anzahl.keys()].sort();   // Klassenreihenfolge: Zeichencode
+    if (klassen.length < GRENZEN.klassenMin || klassen.length > GRENZEN.klassenMax) {
+      alle.push({ zeile: 0, spalte: null, grund: `${klassen.length} Klassen gefunden, zulässig sind ${GRENZEN.klassenMin}–${GRENZEN.klassenMax}` });
+    } else {
+      for (const k of klassen) {
+        if (anzahl.get(k) < GRENZEN.jeKlasseMin) alle.push({ zeile: 0, spalte: null, grund: `Klasse ‚${k}‘ hat nur ${anzahl.get(k)} Zeile (mindestens ${GRENZEN.jeKlasseMin})` });
+      }
+    }
+
+    if (alle.length > 0 || !gueltig) return ergebnis(alle, null, warnungen);
+
+    const index = new Map(klassen.map((k, i) => [k, i]));
+    const datensatz = {
+      name,
+      merkmale: namen.slice(0, p),
+      klassen,
+      X,
+      y: labels.map(l => index.get(l)),
+    };
+
+    // Kennnummern-Warnung (AK-22)
+    for (let j = 0; j < p; j++) {
+      const ab1 = X.every((x, r) => x[j] === r + 1);
+      const ab0 = X.every((x, r) => x[j] === r);
+      if (ab1 || ab0) {
+        warnungen.push({
+          spalte: datensatz.merkmale[j],
+          text: `Spalte ‚${datensatz.merkmale[j]}‘ enthält genau die Folge ${ab1 ? "1…" + N : "0…" + (N - 1)}. Vermutlich ist das eine Kennnummer und kein Merkmal.`,
+        });
+      }
+    }
+    return ergebnis([], datensatz, warnungen);
+  }
+
+  function ergebnis(alle, datensatz, warnungen) {
+    const fehler = alle.slice(0, MAX_ANGEZEIGT).map(f => ({ zeile: f.zeile, spalte: f.spalte, grund: f.grund, text: formatiere(f) }));
+    return { ok: alle.length === 0 && datensatz !== null, datensatz, fehler, fehlerGesamt: alle.length, warnungen };
+  }
+
+  return { lese, zerlege, GRENZEN };
+})();
+if (typeof module !== "undefined") module.exports = Csv;
+</script>
+<script>
+/* ===== aufteilung.js ===== */
+/* Aufteilung: stratifizierte Aufteilung in Trainings- und Testmenge (R-11, AK-23, INV-11).
+   Keine Seiteneffekte, kein DOM. */
+"use strict";
+const Aufteilung = (() => {
+  const Z = typeof Zufall !== "undefined" ? Zufall : require("./zufall.js");
+
+  /** Anzahl der Testpunkte je Klasse nach dem Verfahren der größten Reste.
+      anzahlen[c] = N_c; liefert t[c] mit Σ t = ⌈t·N⌉ und t[c] ≤ N_c − 1. */
+  function testanzahlen(anzahlen, testanteil) {
+    const N = anzahlen.reduce((a, b) => a + b, 0);
+    const T = Math.ceil(testanteil * N - 1e-9);   // Toleranz gegen Gleitkommafehler, z. B. 0,1 · 30
+    const soll = anzahlen.map(nc => testanteil * nc);
+    const t = soll.map(s => Math.floor(s + 1e-9));
+    const rest = soll.map((s, c) => s - t[c]);
+    // Reihenfolge der größten Reste; bei gleichen Resten entscheidet die Klassenreihenfolge
+    const reihenfolge = anzahlen.map((_, c) => c).sort((a, b) => (rest[b] - rest[a]) || (a - b));
+    let fehlt = T - t.reduce((a, b) => a + b, 0);
+    for (const c of reihenfolge) { if (fehlt <= 0) break; t[c]++; fehlt--; }
+    // Obergrenze N_c − 1: jede Klasse bleibt in der Trainingsmenge vertreten
+    for (let c = 0; c < t.length; c++) {
+      if (t[c] > anzahlen[c] - 1) { fehlt += t[c] - (anzahlen[c] - 1); t[c] = anzahlen[c] - 1; }
+    }
+    for (const c of reihenfolge) {
+      while (fehlt > 0 && t[c] < anzahlen[c] - 1) { t[c]++; fehlt--; }
+    }
+    return t;
+  }
+
+  /** Teilt den Datensatz stratifiziert auf. Liefert { train, test } als aufsteigend sortierte Zeilenindizes. */
+  function teile(datensatz, testanteil, seed) {
+    const k = datensatz.klassen.length;
+    const jeKlasse = Array.from({ length: k }, () => []);
+    datensatz.y.forEach((c, i) => jeKlasse[c].push(i));
+    const t = testanzahlen(jeKlasse.map(a => a.length), testanteil);
+    const rng = Z.erzeuge(Z.ableiten(seed, "aufteilung"));
+    const train = [], test = [];
+    for (let c = 0; c < k; c++) {
+      const gemischt = Z.mische(rng, jeKlasse[c]);
+      test.push(...gemischt.slice(0, t[c]));
+      train.push(...gemischt.slice(t[c]));
+    }
+    const auf = (a, b) => a - b;
+    return { train: train.sort(auf), test: test.sort(auf) };
+  }
+
+  return { teile, testanzahlen };
+})();
+if (typeof module !== "undefined") module.exports = Aufteilung;
+</script>
+<script>
+/* ===== baum.js ===== */
+/* Baum: Entscheidungsbaum mit gewichtetem Splitkriterium und Merkmalszufall je Knoten
+   (R-02 bis R-08). Keine Seiteneffekte, kein DOM. */
+"use strict";
+const Baum = (() => {
+  const Z = typeof Zufall !== "undefined" ? Zufall : require("./zufall.js");
+  const EPS = 1e-12;
+
+  /* ---------- Kriterien (R-06) ---------- */
+
+  /** Gini-Unreinheit 1 − Σ pₖ² aus gewichteten Klassenzählungen. */
+  function gini(verteilung, gewicht) {
+    if (gewicht <= 0) return 0;
+    let s = 0;
+    for (const c of verteilung) { const p = c / gewicht; s += p * p; }
+    return 1 - s;
+  }
+
+  /** Entropie −Σ pₖ log₂ pₖ mit 0 · log 0 = 0. */
+  function entropie(verteilung, gewicht) {
+    if (gewicht <= 0) return 0;
+    let h = 0;
+    for (const c of verteilung) if (c > 0) { const p = c / gewicht; h -= p * Math.log2(p); }
+    return h;
+  }
+
+  function kriteriumsfunktion(name) {
+    if (name === "gini") return gini;
+    if (name === "entropie") return entropie;
+    throw new Error(`Unbekanntes Kriterium: ${name}`);
+  }
+
+  /* ---------- Kandidaten (R-02, R-03) ---------- */
+
+  /** Anzahl der Kandidaten-Merkmale je Knoten (max_features). */
+  function kandidatenzahl(maxFeatures, p) {
+    if (maxFeatures === "alle") return p;
+    if (maxFeatures === "sqrt") return Math.max(1, Math.floor(Math.sqrt(p)));
+    if (maxFeatures === "log2") return Math.max(1, Math.floor(Math.log2(p)));
+    if (Number.isInteger(maxFeatures) && maxFeatures >= 1) return Math.min(maxFeatures, p);
+    throw new Error(`Ungültiges max_features: ${maxFeatures}`);
+  }
+
+  /** Vorsortierung: je Merkmal die Zeilenindizes aufsteigend nach Wert (bei gleichem Wert nach Index).
+      Kann für alle Bäume eines Waldes gemeinsam verwendet werden. */
+  function vorsortieren(X) {
+    const n = X.length, p = n > 0 ? X[0].length : 0;
+    const ergebnis = [];
+    for (let f = 0; f < p; f++) {
+      const idx = Array.from({ length: n }, (_, i) => i);
+      idx.sort((a, b) => (X[a][f] - X[b][f]) || (a - b));
+      ergebnis.push(Int32Array.from(idx));
+    }
+    return ergebnis;
+  }
+
+  /* ---------- Baumbau ---------- */
+
+  /**
+   * Baut einen Baum.
+   * X, y: Zeilen der Trainingsmenge; gewichte[i] = Ziehhäufigkeit von Zeile i (0 = nicht in der Stichprobe).
+   * einstellungen: { maxFeatures, kriterium, maxTiefe }; rng: Zufallsquelle der Kandidatenwahl;
+   * anzahlKlassen: k; sortierung: optional, Ergebnis von vorsortieren(X).
+   */
+  function baue(X, y, gewichte, einstellungen, rng, anzahlKlassen, sortierung) {
+    const n = X.length;
+    const p = n > 0 ? X[0].length : 0;
+    const k = anzahlKlassen;
+    const krit = kriteriumsfunktion(einstellungen.kriterium);
+    const kAnzahl = kandidatenzahl(einstellungen.maxFeatures, p);
+    const sort = sortierung || vorsortieren(X);
+    const marke = new Int32Array(n).fill(-1);   // marke[i] = Nummer des Knotens, der gerade untersucht wird
+    let knotenNr = 0;
+
+    function verteilungVon(zeilen) {
+      const v = new Array(k).fill(0);
+      let w = 0;
+      for (const i of zeilen) { v[y[i]] += gewichte[i]; w += gewichte[i]; }
+      return { v, w };
+    }
+
+    /** Bewertet alle Schwellen von Merkmal f unter den markierten Zeilen in aufsteigender Reihenfolge.
+        best ist der bisher beste Split des Knotens; er wird nur bei strikt größerer Verbesserung ersetzt (R-05). */
+    function bewerteMerkmal(f, nr, v, w, kritEltern, best) {
+      const links = new Array(k).fill(0);
+      let wl = 0, vorher = null, konstant = true;
+      const s = sort[f];
+      for (let t = 0; t < s.length; t++) {
+        const i = s[t];
+        if (marke[i] !== nr) continue;
+        const x = X[i][f];
+        if (vorher !== null && x !== vorher) {
+          konstant = false;
+          // Grenze zwischen vorher (a) und x (b): Kandidatenschwelle (R-04)
+          let schwelle = (vorher + x) / 2;
+          if (schwelle === x) schwelle = vorher;
+          const wr = w - wl;
+          const rechts = v.map((c, j) => c - links[j]);
+          const verbesserung = kritEltern - (wl / w) * krit(links, wl) - (wr / w) * krit(rechts, wr);
+          if (best === null || verbesserung > best.verbesserung + EPS) {
+            best = { merkmal: f, schwelle, verbesserung };
+          }
+        }
+        links[y[i]] += gewichte[i];
+        wl += gewichte[i];
+        vorher = x;
+      }
+      return { konstant, best };
+    }
+
+    function knoten(zeilen, tiefe) {
+      const { v, w } = verteilungVon(zeilen);
+      const kritWert = krit(v, w);
+      const basis = {
+        blatt: true, tiefe, gewicht: w, zeilen: zeilen.length,
+        kriteriumswert: kritWert, verteilung: v, p: v.map(c => c / w),
+      };
+      // Blattbildung ohne Splitsuche (R-07)
+      if (tiefe >= einstellungen.maxTiefe || kritWert < EPS || zeilen.length < 2) return basis;
+
+      const nr = knotenNr++;
+      for (const i of zeilen) marke[i] = nr;
+
+      // Kandidatenwahl (R-03): mischen, der Reihe nach besuchen, konstante zählen mit
+      const reihenfolge = Z.mische(rng, Array.from({ length: p }, (_, f) => f));
+      const kandidaten = [];
+      let nichtKonstant = false;
+      let best = null;
+      for (const f of reihenfolge) {
+        if (kandidaten.length >= kAnzahl && nichtKonstant) break;
+        kandidaten.push(f);
+        // Bewertung in Besuchsreihenfolge; Gleichstände entscheidet so die zufällige Merkmalsreihenfolge (R-05)
+        const r = bewerteMerkmal(f, nr, v, w, kritWert, best);
+        if (!r.konstant) nichtKonstant = true;
+        best = r.best;
+      }
+
+      if (best === null || best.verbesserung <= EPS) return { ...basis, kandidaten };
+
+      const linksZ = [], rechtsZ = [];
+      for (const i of zeilen) (X[i][best.merkmal] <= best.schwelle ? linksZ : rechtsZ).push(i);
+      return {
+        ...basis,
+        blatt: false,
+        merkmal: best.merkmal,
+        schwelle: best.schwelle,
+        verbesserung: best.verbesserung,
+        kandidaten,
+        links: knoten(linksZ, tiefe + 1),
+        rechts: knoten(rechtsZ, tiefe + 1),
+      };
+    }
+
+    const start = [];
+    for (let i = 0; i < n; i++) if (gewichte[i] > 0) start.push(i);
+    return knoten(start, 0);
+  }
+
+  /* ---------- Vorhersage (R-08) ---------- */
+
+  /** Knoten vom Wurzelknoten bis zum erreichten Blatt; Regel: Wert ≤ Schwelle → links (R-04). */
+  function pfad(knoten, x) {
+    const weg = [knoten];
+    while (!knoten.blatt) {
+      knoten = x[knoten.merkmal] <= knoten.schwelle ? knoten.links : knoten.rechts;
+      weg.push(knoten);
+    }
+    return weg;
+  }
+
+  /** Klassenwahrscheinlichkeiten des erreichten Blatts. */
+  function wahrscheinlichkeiten(knoten, x) {
+    const weg = pfad(knoten, x);
+    return weg[weg.length - 1].p;
+  }
+
+  /** Alle Knoten eines Baums (Tiefensuche, links zuerst). */
+  function knotenListe(knoten, liste = []) {
+    liste.push(knoten);
+    if (!knoten.blatt) { knotenListe(knoten.links, liste); knotenListe(knoten.rechts, liste); }
+    return liste;
+  }
+
+  return { gini, entropie, kandidatenzahl, vorsortieren, baue, pfad, wahrscheinlichkeiten, knotenListe, EPS };
+})();
+if (typeof module !== "undefined") module.exports = Baum;
+</script>
+<script>
+/* ===== wald.js ===== */
+/* Wald: Bootstrap, Waldbau, Waldvorhersage, OOB-Auswertung und Wurzelvergleich
+   (R-01, R-09, R-10, F-8). Keine Seiteneffekte, kein DOM. */
+"use strict";
+const Wald = (() => {
+  const Z = typeof Zufall !== "undefined" ? Zufall : require("./zufall.js");
+  const B = typeof Baum !== "undefined" ? Baum : require("./baum.js");
+  const EPS = 1e-12;
+
+  /** Bootstrap-Stichprobe: n Ziehungen mit Zurücklegen; liefert die Ziehhäufigkeit je Trainingspunkt (R-01). */
+  function bootstrap(n, rng) {
+    const haeufigkeit = new Int32Array(n);
+    for (let z = 0; z < n; z++) haeufigkeit[Z.ganzzahl(rng, n)]++;
+    return haeufigkeit;
+  }
+
+  /** Baut einen Wald. train: Zeilenindizes der Trainingsmenge im Datensatz.
+      einstellungen: { anzahlBaeume, maxFeatures, kriterium, maxTiefe }. */
+  function baue(datensatz, train, einstellungen, waldSeed) {
+    const X = train.map(i => datensatz.X[i]);
+    const y = train.map(i => datensatz.y[i]);
+    const n = train.length;
+    const k = datensatz.klassen.length;
+    const sortierung = B.vorsortieren(X);
+    const baeume = [];
+    for (let b = 0; b < einstellungen.anzahlBaeume; b++) {
+      // Getrennte Ströme: Stichprobe und Kandidatenwahl (Plan 3.4, INV-08)
+      const haeufigkeit = bootstrap(n, Z.erzeuge(Z.ableiten(waldSeed, "stichprobe", b)));
+      const rngK = Z.erzeuge(Z.ableiten(waldSeed, "kandidaten", b));
+      const wurzel = B.baue(X, y, haeufigkeit, einstellungen, rngK, k, sortierung);
+      baeume.push({ haeufigkeit, wurzel });
+    }
+    return { einstellungen: { ...einstellungen }, waldSeed, baeume };
+  }
+
+  /** Klasse mit dem höchsten Wert; bei Gleichstand die erste in Klassenreihenfolge (R-09, AK-09). */
+  function klasseAus(p) {
+    let klasse = 0;
+    for (let c = 1; c < p.length; c++) if (p[c] > p[klasse]) klasse = c;
+    const gleichauf = [];
+    for (let c = 0; c < p.length; c++) if (Math.abs(p[c] - p[klasse]) < EPS) gleichauf.push(c);
+    // Bei Gleichstand: erste der gleichauf liegenden Klassen
+    return { klasse: gleichauf[0], gleichstand: gleichauf.length > 1, gleichauf };
+  }
+
+  function mittel(vektoren, k) {
+    const m = new Array(k).fill(0);
+    for (const v of vektoren) for (let c = 0; c < k; c++) m[c] += v[c];
+    return m.map(s => s / vektoren.length);
+  }
+
+  /** Waldvorhersage: Mittel der Blattwahrscheinlichkeiten aller B Bäume (R-09, AK-08). */
+  function vorhersage(wald, x) {
+    const jeBaum = wald.baeume.map(b => B.wahrscheinlichkeiten(b.wurzel, x));
+    const p = mittel(jeBaum, jeBaum[0].length);
+    return { p, ...klasseAus(p), jeBaum };
+  }
+
+  /** Testgenauigkeit: Anteil korrekt vorhergesagter Testpunkte. */
+  function genauigkeit(wald, datensatz, test) {
+    let korrekt = 0;
+    for (const i of test) if (vorhersage(wald, datensatz.X[i]).klasse === datensatz.y[i]) korrekt++;
+    return { korrekt, gesamt: test.length, anteil: test.length ? korrekt / test.length : null };
+  }
+
+  /** OOB-Auswertung (R-10, A-3, AK-13, AK-14). Punkte ohne OOB-Baum werden ausgeschlossen. */
+  function oob(wald, datensatz, train) {
+    const k = datensatz.klassen.length;
+    const jePunkt = train.map((zeile, j) => {
+      const oobBaeume = [];
+      wald.baeume.forEach((b, t) => { if (b.haeufigkeit[j] === 0) oobBaeume.push(t); });
+      if (oobBaeume.length === 0) {
+        return { zeile, anzahlOobBaeume: 0, oobBaeume, p: null, klasse: null, gleichstand: false, korrekt: null };
+      }
+      const x = datensatz.X[zeile];
+      const p = mittel(oobBaeume.map(t => B.wahrscheinlichkeiten(wald.baeume[t].wurzel, x)), k);
+      const { klasse, gleichstand } = klasseAus(p);
+      return { zeile, anzahlOobBaeume: oobBaeume.length, oobBaeume, p, klasse, gleichstand, korrekt: klasse === datensatz.y[zeile] };
+    });
+    const bewertet = jePunkt.filter(e => e.korrekt !== null);
+    const korrekt = bewertet.filter(e => e.korrekt).length;
+    return {
+      jePunkt,
+      genauigkeit: bewertet.length ? korrekt / bewertet.length : null,
+      anzahlKorrekt: korrekt,
+      anzahlBewertet: bewertet.length,
+      anzahlOhneStimme: jePunkt.length - bewertet.length,
+    };
+  }
+
+  /** Zählt, wie oft jedes Merkmal Wurzelsplit ist; Bäume mit Blatt als Wurzel zählen als „kein Split“. */
+  function wurzelZaehlung(wald, p) {
+    const zaehlung = new Array(p).fill(0);
+    let keinSplit = 0;
+    for (const b of wald.baeume) {
+      if (b.wurzel.blatt) keinSplit++;
+      else zaehlung[b.wurzel.merkmal]++;
+    }
+    return { maxFeatures: wald.einstellungen.maxFeatures, zaehlung, keinSplit };
+  }
+
+  /** Vergleichseinstellung für das Wurzel-Histogramm (F-8). */
+  function vergleichsMaxFeatures(maxFeatures) {
+    return maxFeatures === "alle" ? "sqrt" : maxFeatures;
+  }
+
+  /** Wurzel-Histogramm (F-8, AK-16, AK-17): Bagging („alle“) gegen die aktuelle Einstellung
+      (bei „alle“ gegen „sqrt“), gleicher Wald-Seed → identische Stichproben (INV-08).
+      aktuellerWald: optional, wird wiederverwendet, wenn er der rechten Seite entspricht. */
+  function wurzelVergleich(datensatz, train, einstellungen, waldSeed, aktuellerWald) {
+    const p = datensatz.merkmale.length;
+    const passt = (w, mf) => w && w.waldSeed === waldSeed && w.einstellungen.maxFeatures === mf
+      && w.einstellungen.anzahlBaeume === einstellungen.anzahlBaeume
+      && w.einstellungen.kriterium === einstellungen.kriterium && w.einstellungen.maxTiefe === einstellungen.maxTiefe;
+    const mfRechts = vergleichsMaxFeatures(einstellungen.maxFeatures);
+    const waldLinks = passt(aktuellerWald, "alle") ? aktuellerWald : baue(datensatz, train, { ...einstellungen, maxFeatures: "alle" }, waldSeed);
+    const waldRechts = passt(aktuellerWald, mfRechts) ? aktuellerWald : baue(datensatz, train, { ...einstellungen, maxFeatures: mfRechts }, waldSeed);
+    return { links: wurzelZaehlung(waldLinks, p), rechts: wurzelZaehlung(waldRechts, p) };
+  }
+
+  return { bootstrap, baue, vorhersage, klasseAus, genauigkeit, oob, wurzelVergleich, vergleichsMaxFeatures };
+})();
+if (typeof module !== "undefined") module.exports = Wald;
+</script>
+<script>
+/* ===== zustand.js ===== */
+/* Zustand: Anwendungszustand und Zustandsübergänge als reine Funktion (TE-05, Z-01 bis Z-05).
+   Keine Seiteneffekte, kein DOM. Ungültige Aktionen liefern den unveränderten Zustand zurück. */
+"use strict";
+const Zustand = (() => {
+  const Z = typeof Zufall !== "undefined" ? Zufall : require("./zufall.js");
+  const D = typeof DatenIris !== "undefined" ? DatenIris : require("./daten_iris.js");
+  const A = typeof Aufteilung !== "undefined" ? Aufteilung : require("./aufteilung.js");
+  const W = typeof Wald !== "undefined" ? Wald : require("./wald.js");
+
+  const STANDARD = {
+    testanteil: 0.2,
+    seed: 42,
+    einstellungen: { anzahlBaeume: 25, maxFeatures: "sqrt", kriterium: "gini", maxTiefe: 3 },
+    lupeBaeume: [0, 1, 2],
+  };
+  const GRENZEN = { baeumeMin: 3, baeumeMax: 51, tiefeMin: 1, tiefeMax: 4, testanteilMin: 0.1, testanteilMax: 0.5, seedMax: 0xFFFFFFFF };
+
+  const istSeed = s => Number.isInteger(s) && s >= 0 && s <= GRENZEN.seedMax;
+  const istTestanteil = t => typeof t === "number" && t >= GRENZEN.testanteilMin - 1e-9 && t <= GRENZEN.testanteilMax + 1e-9;
+
+  /** Prüft Einstellungen gegen AK-10, AK-12a und R-02; p = Anzahl der Merkmale. */
+  function einstellungenGueltig(e, p) {
+    const b = e.anzahlBaeume, t = e.maxTiefe, mf = e.maxFeatures;
+    return Number.isInteger(b) && b >= GRENZEN.baeumeMin && b <= GRENZEN.baeumeMax && b % 2 === 1
+      && Number.isInteger(t) && t >= GRENZEN.tiefeMin && t <= GRENZEN.tiefeMax
+      && (e.kriterium === "gini" || e.kriterium === "entropie")
+      && (mf === "alle" || mf === "sqrt" || mf === "log2" || (Number.isInteger(mf) && mf >= 1 && mf <= p));
+  }
+
+  /** Begrenzt eine ganzzahlige max_features-Einstellung auf p (U-6). */
+  function anDatenAnpassen(e, p) {
+    return Number.isInteger(e.maxFeatures) && e.maxFeatures > p ? { ...e, maxFeatures: p } : e;
+  }
+
+  /** Wald, Wurzelvergleich, OOB und Testgenauigkeit neu berechnen. */
+  function mitWald(z) {
+    const wald = W.baue(z.datensatz, z.aufteilung.train, z.einstellungen, z.waldSeed);
+    const B = z.einstellungen.anzahlBaeume;
+    let lupeBaeume = z.lupeBaeume.filter(i => i < B);
+    if (lupeBaeume.length === 0) lupeBaeume = STANDARD.lupeBaeume.slice();
+    return {
+      ...z,
+      wald,
+      wurzelVergleich: W.wurzelVergleich(z.datensatz, z.aufteilung.train, z.einstellungen, z.waldSeed, wald),
+      oob: W.oob(wald, z.datensatz, z.aufteilung.train),
+      genauigkeit: W.genauigkeit(wald, z.datensatz, z.aufteilung.test),
+      lupeBaeume,
+      lupeStichprobe: z.lupeStichprobe < B ? z.lupeStichprobe : 0,
+    };
+  }
+
+  /** Neue Aufteilung und neuer Wald; Testpunktwahl zurückgesetzt (Z-03). */
+  function mitAufteilung(z) {
+    return mitWald({ ...z, aufteilung: A.teile(z.datensatz, z.testanteil, z.aufteilungsSeed), testpunkt: null });
+  }
+
+  /** Neue Datenquelle: alles neu, Lupe auf Baum 1–3, Testpunkt zurückgesetzt (Z-02). */
+  function mitDaten(z, datenquelle, datensatz) {
+    return mitAufteilung({
+      ...z,
+      datenquelle,
+      datensatz,
+      einstellungen: anDatenAnpassen(z.einstellungen, datensatz.merkmale.length),
+      lupeBaeume: STANDARD.lupeBaeume.slice(),
+      lupeStichprobe: 0,
+      importFehler: null,
+      importWarnung: null,
+    });
+  }
+
+  /** Startzustand (Z-01). */
+  function start() {
+    return mitDaten({
+      testanteil: STANDARD.testanteil,
+      aufteilungsSeed: STANDARD.seed,
+      einstellungen: { ...STANDARD.einstellungen },
+      waldSeed: STANDARD.seed,
+      lupeBaeume: STANDARD.lupeBaeume.slice(),
+      lupeStichprobe: 0,
+      testpunkt: null,
+      importFehler: null,
+      importWarnung: null,
+    }, "auswahl", D.irisAuswahl());
+  }
+
+  /** Zustandsübergang. aktion.typ bestimmt die Art; Felder siehe die einzelnen Fälle. */
+  function aktualisieren(z, aktion) {
+    const p = z.datensatz.merkmale.length;
+    const B = z.einstellungen.anzahlBaeume;
+    switch (aktion.typ) {
+      case "datenquelle": {
+        if (aktion.quelle === "auswahl") return mitDaten(z, "auswahl", D.irisAuswahl());
+        if (aktion.quelle === "iris") return mitDaten(z, "iris", D.iris());
+        return z;
+      }
+      case "importGeprueft": {
+        // Ergebnis von Csv.lese: Fehler → Zustand bleibt (Z-05); Warnung → Bestätigung abwarten (AK-22)
+        const e = aktion.ergebnis;
+        if (!e.ok) return { ...z, importFehler: { fehler: e.fehler, fehlerGesamt: e.fehlerGesamt, datei: aktion.datei || "" }, importWarnung: null };
+        if (e.warnungen.length > 0) return { ...z, importFehler: null, importWarnung: { datensatz: e.datensatz, warnungen: e.warnungen } };
+        return mitDaten(z, "csv", e.datensatz);
+      }
+      case "importBestaetigt":
+        return z.importWarnung ? mitDaten(z, "csv", z.importWarnung.datensatz) : z;
+      case "importAbgebrochen":
+        return { ...z, importWarnung: null };
+      case "importFehlerSchliessen":
+        return { ...z, importFehler: null };
+      case "aufteilung": {
+        const testanteil = aktion.testanteil ?? z.testanteil;
+        const aufteilungsSeed = aktion.aufteilungsSeed ?? z.aufteilungsSeed;
+        if (!istTestanteil(testanteil) || !istSeed(aufteilungsSeed)) return z;
+        if (testanteil === z.testanteil && aufteilungsSeed === z.aufteilungsSeed) return z;
+        return mitAufteilung({ ...z, testanteil, aufteilungsSeed });
+      }
+      case "einstellungen": {
+        // Z-04: Wald neu, Aufteilung bleibt, Testpunkt bleibt gewählt
+        const einstellungen = { ...z.einstellungen, ...aktion.werte };
+        if (!einstellungenGueltig(einstellungen, p)) return z;
+        return mitWald({ ...z, einstellungen });
+      }
+      case "waldSeed":
+        return istSeed(aktion.seed) && aktion.seed !== z.waldSeed ? mitWald({ ...z, waldSeed: aktion.seed }) : z;
+      case "neuZiehen":
+        // AK-24: neuer Wald-Seed, Aufteilung unverändert
+        return mitWald({ ...z, waldSeed: Z.ableiten(z.waldSeed, "neu") });
+      case "lupeBaeume": {
+        const b = aktion.baeume;
+        const ok = Array.isArray(b) && b.length >= 1 && b.length <= 4 && new Set(b).size === b.length
+          && b.every(i => Number.isInteger(i) && i >= 0 && i < B);
+        return ok ? { ...z, lupeBaeume: b.slice() } : z;
+      }
+      case "lupeStichprobe":
+        return Number.isInteger(aktion.baum) && aktion.baum >= 0 && aktion.baum < B ? { ...z, lupeStichprobe: aktion.baum } : z;
+      case "testpunkt":
+        if (aktion.zeile === null) return { ...z, testpunkt: null };
+        return z.aufteilung.test.includes(aktion.zeile) ? { ...z, testpunkt: aktion.zeile } : z;
+      default:
+        return z;
+    }
+  }
+
+  return { start, aktualisieren, einstellungenGueltig, STANDARD, GRENZEN };
+})();
+if (typeof module !== "undefined") module.exports = Zustand;
+</script>
+<script>
+/* ===== oberflaeche.js ===== */
+/* Oberflaeche: Darstellung und Ereignisse. Einziges Modul mit DOM-Zugriff.
+   Der Zustand wird ausschließlich über Zustand.aktualisieren verändert. */
+"use strict";
+const Oberflaeche = (() => {
+  const $ = id => document.getElementById(id);
+
+  /* ---------- Hilfsfunktionen ---------- */
+
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const zahl = (x, stellen = 2) => x.toFixed(stellen).replace(".", ",").replace(/^-(0,0*)$/, "$1");
+  const prozent = (x, stellen = 1) => zahl(100 * x, stellen) + " %";
+  /** Merkmalswert kompakt: höchstens 6 signifikante Stellen, deutsches Komma. */
+  const wert = x => (Number.isInteger(x) ? String(x) : String(Number(x.toPrecision(6)))).replace(".", ",");
+
+  const FARBEN = ["#0F6E56", "#8A4B08", "#534AB7", "#1F5FA8", "#A3245C", "#5C6B12", "#9C3B1B", "#3D4F63"];
+  const farbe = c => FARBEN[c % FARBEN.length];
+
+  /** Kurzbezeichnungen für Merkmale: Initialen (Sepal-Länge → SL) oder Anfangsbuchstaben; sonst M1 … Mp. */
+  function merkmalKurz(namen) {
+    const versuch = namen.map(n => {
+      const teile = n.split(/[-_\s.]+/).filter(Boolean);
+      if (n.length <= 4) return n;
+      if (teile.length >= 2) return teile.map(t => t[0].toUpperCase()).join("").slice(0, 4);
+      return n.slice(0, 4);
+    });
+    return new Set(versuch).size === namen.length ? versuch : namen.map((_, i) => "M" + (i + 1));
+  }
+
+  /** Kurzbezeichnungen für Klassen: kürzestes eindeutiges Präfix ab 3 Zeichen. */
+  function klasseKurz(namen) {
+    const laengste = Math.max(...namen.map(n => n.length));
+    for (let l = 3; l <= laengste; l++) {
+      const k = namen.map(n => n.slice(0, l));
+      if (new Set(k).size === namen.length) return k;
+    }
+    return namen.slice();
+  }
+
+  const klasseHtml = (d, c) => `<span class="klasse" style="color:${farbe(c)}">${esc(d.klassen[c])}</span>`;
+  const maxFeaturesText = mf => (mf === "alle" ? "alle" : String(mf));
+
+  /* ---------- Zustand und Neuberechnung ---------- */
+
+  let z = null;
+  let kurz = { merkmale: [], klassen: [] };
+  let datensatzFuerKurz = null;
+
+  /** Führt eine Aktion aus. Rechenintensive Aktionen zeigen vorher „Wald wird berechnet …“ (Plan 3.5). */
+  function ausfuehren(aktion, schwer = false, danach = null) {
+    const los = () => {
+      const t0 = performance.now();
+      try {
+        z = Zustand.aktualisieren(z, aktion);
+      } catch (e) {
+        $("status").textContent = "Fehler: " + e.message;
+        throw e;
+      }
+      zeichne();
+      $("status").textContent = schwer ? `Wald berechnet (${Math.round(performance.now() - t0)} ms)` : "";
+      if (danach) danach();
+    };
+    if (!schwer) { los(); return; }
+    $("status").textContent = "Wald wird berechnet …";
+    requestAnimationFrame(() => setTimeout(los, 0));
+  }
+
+  /* ---------- Zeichnen ---------- */
+
+  function zeichne() {
+    if (datensatzFuerKurz !== z.datensatz) {
+      datensatzFuerKurz = z.datensatz;
+      kurz = { merkmale: merkmalKurz(z.datensatz.merkmale), klassen: klasseKurz(z.datensatz.klassen) };
+    }
+    // Fokus über das Neuzeichnen hinweg erhalten (AK-28)
+    const fokus = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.fokus : null;
+    zeichneSteuerung();
+    zeichneStichprobe();
+    zeichneBaeume();
+    zeichneVorhersage();
+    zeichneOob();
+    zeichneHistogramm();
+    if (fokus) {
+      const el = document.querySelector(`[data-fokus="${CSS.escape(fokus)}"]`);
+      if (el) el.focus({ preventScroll: true });
+    }
+  }
+
+  function verteilungText(d, zeilen) {
+    const n = new Array(d.klassen.length).fill(0);
+    for (const i of zeilen) n[d.y[i]]++;
+    return n.map((a, c) => `${esc(d.klassen[c])} ${a}`).join(" · ");
+  }
+
+  function zeichneSteuerung() {
+    const d = z.datensatz, e = z.einstellungen, p = d.merkmale.length;
+    $("untertitel").textContent = `${d.name} · N = ${d.X.length} · ${p} Merkmale · ${d.klassen.length} Klassen`;
+
+    const quelle = $("datenquelle");
+    let csvOpt = quelle.querySelector('option[value="csv"]');
+    if (z.datenquelle === "csv") {
+      if (!csvOpt) { csvOpt = document.createElement("option"); csvOpt.value = "csv"; quelle.appendChild(csvOpt); }
+      csvOpt.textContent = `CSV: ${d.name}`;
+    } else if (csvOpt) csvOpt.remove();
+    quelle.value = z.datenquelle;
+    $("daten-info").innerHTML = `Merkmale: ${d.merkmale.map((m, j) => `${esc(m)} (${esc(kurz.merkmale[j])})`).join(", ")}<br>`
+      + `Klassen (Klassenreihenfolge): ${d.klassen.map((k, c) => klasseHtml(d, c)).join(", ")}`;
+
+    $("testanteil").value = Math.round(z.testanteil * 100);
+    $("aufteilungs-seed").value = z.aufteilungsSeed;
+    const { train, test } = z.aufteilung;
+    $("aufteilung-info").innerHTML = `<strong>Training n = ${train.length}</strong>: ${verteilungText(d, train)}<br>`
+      + `<strong>Test ${test.length}</strong> (⌈t · N⌉): ${verteilungText(d, test)}`;
+
+    const anzahl = $("anzahl-baeume");
+    if (anzahl.options.length === 0) {
+      for (let b = 3; b <= 51; b += 2) anzahl.add(new Option(b === 25 ? "25 (Standard)" : String(b), String(b)));
+    }
+    anzahl.value = String(e.anzahlBaeume);
+    const mf = e.maxFeatures;
+    $("max-features").value = Number.isInteger(mf) ? "zahl" : mf;
+    const zahlFeld = $("max-features-zahl");
+    zahlFeld.hidden = !Number.isInteger(mf);
+    zahlFeld.max = p;
+    if (Number.isInteger(mf)) zahlFeld.value = mf;
+    const k = Baum.kandidatenzahl(mf, p);
+    $("max-features-info").textContent = mf === "alle"
+      ? `Alle ${p} Merkmale an jedem Knoten: reines Bagging, kein Random Forest.`
+      : `${k} von ${p} Merkmalen je Knoten, an jedem Knoten neu gezogen.`;
+    $("kriterium").value = e.kriterium;
+    $("max-tiefe").value = String(e.maxTiefe);
+    $("wald-seed").value = z.waldSeed;
+  }
+
+  /* ---------- Panel 1: Stichprobe (F-4, AK-18, AK-19) ---------- */
+
+  function baumAuswahl(id, gewaehlt, mitLeer, fokus) {
+    const B = z.einstellungen.anzahlBaeume;
+    let html = `<select id="${id}" data-fokus="${fokus}">`;
+    if (mitLeer) html += `<option value="">– keiner –</option>`;
+    for (let b = 0; b < B; b++) html += `<option value="${b}"${b === gewaehlt ? " selected" : ""}>Baum ${b + 1}</option>`;
+    return html + "</select>";
+  }
+
+  function zeichneStichprobe() {
+    const d = z.datensatz, train = z.aufteilung.train, n = train.length;
+    const t = z.lupeStichprobe;
+    const h = z.wald.baeume[t].haeufigkeit;
+    let verschieden = 0;
+    for (const v of h) if (v > 0) verschieden++;
+    const oobAnzahl = n - verschieden;
+
+    let html = `<div class="panel-kopf"><h2 id="h-stichprobe">1 · Bootstrap-Stichprobe (Lupe)</h2>
+      <label for="lupe-stichprobe" class="klein">Stichprobe von</label> ${baumAuswahl("lupe-stichprobe", t, false, "lupe-stichprobe")}</div>
+      <p class="klein">${n} Ziehungen mit Zurücklegen aus n = ${n} Trainingspunkten.<br>
+      <strong>${verschieden} verschiedene Punkte = ${prozent(verschieden / n)}</strong> (Erwartung ≈ 63,2 %) ·
+      <strong>${oobAnzahl} OOB = ${prozent(oobAnzahl / n)}</strong> (Erwartung ≈ 36,8 %)</p>`;
+
+    if (n <= 40) {
+      // AK-18: jeder Trainingspunkt mit Merkmalswerten, Klasse, Ziehhäufigkeit und OOB-Markierung
+      html += `<div class="scroll hoch"><table class="kompakt"><thead><tr><th class="l">Punkt</th>`
+        + d.merkmale.map((m, j) => `<th title="${esc(m)}">${esc(kurz.merkmale[j])}</th>`).join("")
+        + `<th class="l">Klasse</th><th>Ziehhäufigkeit</th><th class="l">Status</th></tr></thead><tbody>`;
+      train.forEach((zeile, j) => {
+        const hf = h[j];
+        html += `<tr class="${hf === 0 ? "oob" : "in-stichprobe"}"><td class="l">#${zeile + 1}</td>`
+          + d.X[zeile].map(v => `<td>${wert(v)}</td>`).join("")
+          + `<td class="l">${klasseHtml(d, d.y[zeile])}</td><td><strong>${hf}×</strong></td>`
+          + `<td class="l">${hf === 0 ? '<span class="marke oob">OOB</span>' : hf > 1 ? `<span class="marke hf">mehrfach</span>` : "in Stichprobe"}</td></tr>`;
+      });
+      html += `</tbody></table></div>`;
+    } else {
+      // AK-19: Verteilung der Ziehhäufigkeiten
+      const stufen = [0, 0, 0, 0];
+      for (const v of h) stufen[Math.min(v, 3)]++;
+      const erwartung = [Math.exp(-1), Math.exp(-1), Math.exp(-1) / 2, 1 - 2.5 * Math.exp(-1)];   // Poisson(1)
+      const namen = ["0× (OOB)", "1×", "2×", "≥ 3×"];
+      const maxAnteil = Math.max(...stufen.map(s => s / n), ...erwartung);
+      html += `<p class="klein">Bei n = ${n} Punkten zeigt die Lupe die Verteilung der Ziehhäufigkeiten statt der Einzelpunkte.</p>
+        <div class="balken-liste" role="table" aria-label="Verteilung der Ziehhäufigkeiten">`;
+      stufen.forEach((s, i) => {
+        html += `<span role="cell"><strong>${namen[i]}</strong></span>
+          <span class="balken-spur" role="cell"><span class="balken${i === 0 ? " oob" : ""}" style="width:${(100 * s / n / maxAnteil).toFixed(1)}%;display:block"></span>
+          <span class="balken erw" style="left:${(100 * erwartung[i] / maxAnteil).toFixed(1)}%" title="Erwartung ${prozent(erwartung[i])}"></span></span>
+          <span role="cell">${s} Punkte = ${prozent(s / n)} <span class="gedaempft">(Erw. ${prozent(erwartung[i])})</span></span>`;
+      });
+      html += `</div><p class="hinweis">Gestrichelte Linie: Erwartungswert für großes n (Poisson-Verteilung mit Mittel 1).</p>`;
+    }
+    $("panel-stichprobe").innerHTML = html;
+  }
+
+  /* ---------- Panel 2: Bäume (F-5, AK-07, AK-12) ---------- */
+
+  const KNOTEN_H = 54, BLATT_H = 54, EBENE = 86, OBEN = 8;
+
+  function baumSvg(wurzel, pfad) {
+    // Breite nach tatsächlicher Tiefe: Blätter der tiefsten Ebene bekommen je ≈ 76 px (Risiko R4)
+    const tiefe = Baum.knotenListe(wurzel).reduce((m, kn) => Math.max(m, kn.tiefe), 0);
+    const W = tiefe >= 4 ? 1216 : 608;
+    const d = z.datensatz, p = d.merkmale.length;
+    const aufPfad = new Set(pfad || []);
+    const pos = new Map();
+    (function lege(kn, x0, x1) {
+      pos.set(kn, { x: (x0 + x1) / 2, y: OBEN + kn.tiefe * EBENE, breite: x1 - x0 });
+      if (!kn.blatt) { const m = (x0 + x1) / 2; lege(kn.links, x0, m); lege(kn.rechts, m, x1); }
+    })(wurzel, 0, W);
+    let tiefste = 0;
+    for (const kn of pos.keys()) tiefste = Math.max(tiefste, kn.tiefe);
+    const H = OBEN + tiefste * EBENE + BLATT_H + 6;
+    let kanten = "", knoten = "";
+    const kritName = z.einstellungen.kriterium === "gini" ? "Gini" : "H";
+
+    for (const [kn, q] of pos) {
+      const heiss = aufPfad.has(kn);
+      const bw = Math.min(q.breite - 6, kn.blatt ? 150 : 200);
+      const x = q.x - bw / 2, y = q.y;
+      if (!kn.blatt) {
+        for (const [kind, text] of [[kn.links, "ja"], [kn.rechts, "nein"]]) {
+          const r = pos.get(kind);
+          const h2 = heiss && aufPfad.has(kind);
+          kanten += `<line x1="${q.x}" y1="${y + KNOTEN_H}" x2="${r.x}" y2="${r.y}" stroke="${h2 ? "#0969DA" : "#8c959f"}" stroke-width="${h2 ? 4 : 1.2}"/>`;
+          const lx = (q.x + r.x) / 2 + (text === "ja" ? -6 : 6), ly = (y + KNOTEN_H + r.y) / 2 + 4;
+          kanten += `<text x="${lx}" y="${ly}" font-size="11" fill="#656d76" text-anchor="${text === "ja" ? "end" : "start"}"${h2 ? ' font-weight="bold"' : ""}>${text}</text>`;
+        }
+        // Kandidaten: gezogene fett, nicht gezogene ausgegraut und durchgestrichen (AK-07, AK-28)
+        let kand;
+        if (p <= 6) {
+          kand = d.merkmale.map((_, f) => {
+            const gez = kn.kandidaten.includes(f);
+            const gewaehlt = f === kn.merkmal;
+            return `<tspan fill="${gez ? "#1f2328" : "#b0b7bf"}"${gez ? ' font-weight="bold"' : ' text-decoration="line-through"'}${gewaehlt ? ' text-decoration="underline"' : ""}>${esc(kurz.merkmale[f])}</tspan>`;
+          }).join(" ");
+        } else {
+          kand = kn.kandidaten.map(f => `<tspan font-weight="bold"${f === kn.merkmal ? ' text-decoration="underline"' : ""}>${esc(kurz.merkmale[f])}</tspan>`).join(" ")
+            + `<tspan fill="#8c959f"> +${p - kn.kandidaten.length}</tspan>`;
+        }
+        knoten += `<g><title>Split: ${esc(d.merkmale[kn.merkmal])} ≤ ${wert(kn.schwelle)}
+${kritName} = ${zahl(kn.kriteriumswert, 3)}, Verbesserung = ${zahl(kn.verbesserung, 3)}
+w = ${kn.gewicht} (gewichtete Stichprobengröße), ${kn.zeilen} verschiedene Zeilen
+Kandidaten (in Ziehreihenfolge): ${kn.kandidaten.map(f => esc(d.merkmale[f])).join(", ")}</title>
+          <rect x="${x}" y="${y}" width="${bw}" height="${KNOTEN_H}" rx="6" fill="#fff" stroke="${heiss ? "#0969DA" : "#8c959f"}" stroke-width="${heiss ? 4 : 1}"/>
+          <text x="${q.x}" y="${y + 16}" text-anchor="middle" font-size="13" font-weight="bold" fill="#1f2328">${esc(kurz.merkmale[kn.merkmal])} ≤ ${wert(kn.schwelle)}</text>
+          <text x="${q.x}" y="${y + 31}" text-anchor="middle" font-size="11" fill="#656d76">${kritName} ${zahl(kn.kriteriumswert, 3)} · w = ${kn.gewicht}</text>
+          <text x="${q.x}" y="${y + 46}" text-anchor="middle" font-size="11">${kand}</text></g>`;
+      } else {
+        // Blatt: Klassenanteile (R-08), Text plus gestapelter Balken
+        const anteile = kn.p.map((a, c) => ({ a, c })).filter(o => o.a > 0).sort((u, v) => v.a - u.a || u.c - v.c);
+        const zeilen = anteile.slice(0, 2).map(o => `${esc(kurz.klassen[o.c])} ${Math.round(100 * o.a)} %`);
+        if (anteile.length > 2) zeilen[1] += " …";
+        let bx = x + 4, balken = "";
+        for (let c = 0; c < kn.p.length; c++) {
+          const bwc = (bw - 8) * kn.p[c];
+          if (bwc > 0) balken += `<rect x="${bx}" y="${y + BLATT_H - 10}" width="${bwc}" height="6" fill="${farbe(c)}"/>`;
+          bx += bwc;
+        }
+        const haupt = anteile[0].c;
+        knoten += `<g><title>Blatt: ${kn.p.map((a, c) => `${esc(d.klassen[c])} ${prozent(a)}`).join(", ")}
+w = ${kn.gewicht}, ${kritName} = ${zahl(kn.kriteriumswert, 3)}</title>
+          <rect x="${x}" y="${y}" width="${bw}" height="${BLATT_H}" rx="6" fill="#f6f8fa" stroke="${heiss ? "#0969DA" : farbe(haupt)}" stroke-width="${heiss ? 4 : 1.2}"/>
+          <text x="${q.x}" y="${y + 14}" text-anchor="middle" font-size="11.5" font-weight="bold" fill="${farbe(haupt)}">${zeilen[0]}</text>
+          ${zeilen[1] ? `<text x="${q.x}" y="${y + 27}" text-anchor="middle" font-size="11" fill="#1f2328">${zeilen[1]}</text>` : ""}
+          <text x="${q.x}" y="${y + 40}" text-anchor="middle" font-size="11" fill="#656d76">w = ${kn.gewicht}</text>
+          ${balken}</g>`;
+      }
+    }
+    return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Entscheidungsbaum">${kanten}${knoten}</svg>`;
+  }
+
+  function zeichneBaeume() {
+    const d = z.datensatz;
+    const tp = z.testpunkt;
+    const x = tp === null ? null : d.X[tp];
+    let html = `<div class="panel-kopf"><h2 id="h-baeume">2 · Bäume (Lupe)</h2>
+      <span class="klein gedaempft">bis zu vier der ${z.einstellungen.anzahlBaeume} Bäume</span></div><div class="baum-wahl">`;
+    for (let s = 0; s < 4; s++) {
+      const g = z.lupeBaeume[s];
+      html += `<label class="sr-only" for="lupe-baum-${s}">Lupe ${s + 1}</label>${baumAuswahl(`lupe-baum-${s}`, g === undefined ? -1 : g, s > 0, `lupe-baum-${s}`)}`;
+    }
+    html += `</div><div class="baeume${z.einstellungen.maxTiefe >= 4 ? " einzeln" : ""}">`;
+    for (const t of z.lupeBaeume) {
+      const b = z.wald.baeume[t];
+      let verschieden = 0;
+      for (const v of b.haeufigkeit) if (v > 0) verschieden++;
+      const pfad = x ? Baum.pfad(b.wurzel, x) : null;
+      let vorh = "";
+      if (pfad) {
+        const blatt = pfad[pfad.length - 1];
+        const { klasse } = Wald.klasseAus(blatt.p);
+        vorh = `<span class="klein">→ #${tp + 1}: ${klasseHtml(d, klasse)} (${zahl(blatt.p[klasse], 2)})</span>`;
+      }
+      html += `<div class="baum-karte"><h3>Baum ${t + 1} <span class="klein gedaempft">Stichprobe: ${verschieden} von ${b.haeufigkeit.length} verschieden</span>
+        <button type="button" class="klein" data-stichprobe="${t}" data-fokus="stichprobe-${t}">Stichprobe zeigen</button> ${vorh}</h3>
+        ${baumSvg(b.wurzel, pfad)}</div>`;
+    }
+    html += `</div><div class="legende">
+      <span><strong>Knoten:</strong> Split (Wert ≤ Schwelle → „ja“, links) · ${z.einstellungen.kriterium === "gini" ? "Gini" : "Entropie H"} · w = gewichtete Stichprobengröße (Summe der Ziehhäufigkeiten)</span>
+      <span><strong>Kandidaten:</strong> gezogen = fett, Split-Merkmal unterstrichen, ${d.merkmale.length <= 6 ? "nicht gezogen = grau und durchgestrichen" : "„+k“ = Anzahl nicht gezogener Merkmale"}</span>
+      <span><strong>Blatt:</strong> Klassenanteile (gewichtet), Balken in Klassenfarben</span>
+      ${tp !== null ? "<span><strong>Pfad</strong> des gewählten Testpunkts: dicke blaue Linien und Rahmen</span>" : ""}
+      <span>Abkürzungen: ${d.merkmale.map((m, j) => `${esc(kurz.merkmale[j])} = ${esc(m)}`).join(", ")}; ${d.klassen.map((k, c) => `${esc(kurz.klassen[c])} = ${esc(k)}`).join(", ")}</span>
+      <span>Details: Mauszeiger auf einen Knoten.</span></div>`;
+    $("panel-baeume").innerHTML = html;
+  }
+
+  /* ---------- Panel 3: Vorhersage (F-6, AK-08, AK-09, AK-12) ---------- */
+
+  function gleichstandHtml(d, v) {
+    if (!v.gleichstand) return "";
+    return `<div class="gleichstand" role="note"><strong>⚠ Gleichstand:</strong> ${v.gleichauf.map(c => klasseHtml(d, c)).join(" und ")} haben denselben höchsten Mittelwert (${zahl(v.p[v.klasse], 3)}).
+      Regel: Die erste dieser Klassen in Klassenreihenfolge gewinnt → ${klasseHtml(d, v.klasse)}. (scikit-learn: <code>argmax</code> wählt ebenfalls den ersten Index.)</div>`;
+  }
+
+  function zeichneVorhersage() {
+    const d = z.datensatz, test = z.aufteilung.test, k = d.klassen.length;
+    const g = z.genauigkeit;
+    let liste = "";
+    for (const i of test) {
+      const v = Wald.vorhersage(z.wald, d.X[i]);
+      const ok = v.klasse === d.y[i];
+      const werte = d.X[i].slice(0, 4).map(wert).join(" / ") + (d.X[i].length > 4 ? " / …" : "");
+      liste += `<button type="button" class="testpunkt" data-testpunkt="${i}" data-fokus="tp-${i}" aria-pressed="${z.testpunkt === i}">
+        <span>#${i + 1}</span><span class="mono">${werte}</span>
+        <span>${klasseHtml(d, d.y[i])} → ${klasseHtml(d, v.klasse)}${v.gleichstand ? " (Gleichstand)" : ""} <span class="${ok ? "ok" : "falsch"}">${ok ? "✓" : "✗"}</span></span></button>`;
+    }
+    let detail;
+    if (z.testpunkt === null) {
+      detail = `<p class="gedaempft">Einen Testpunkt wählen: Sein Pfad wird in den Bäumen der Lupe hervorgehoben, und hier erscheinen die Wahrscheinlichkeitsvektoren aller ${z.einstellungen.anzahlBaeume} Bäume.</p>`;
+    } else {
+      const i = z.testpunkt;
+      const v = Wald.vorhersage(z.wald, d.X[i]);
+      const ok = v.klasse === d.y[i];
+      detail = `<div class="ergebnis"><div class="gross">Testpunkt #${i + 1}: Waldvorhersage ${klasseHtml(d, v.klasse)} (Mittelwert ${zahl(v.p[v.klasse], 3)})</div>
+        wahre Klasse: ${klasseHtml(d, d.y[i])} · <span class="${ok ? "ok" : "falsch"}">${ok ? "✓ korrekt" : "✗ falsch"}</span>
+        <div class="klein mono">${d.merkmale.map((m, j) => `${esc(m)} = ${wert(d.X[i][j])}`).join(" · ")}</div>
+        ${gleichstandHtml(d, v)}</div>
+        <div class="scroll mittel"><table><thead><tr><th class="l">Baum</th>${d.klassen.map((_, c) => `<th>p(${klasseHtml(d, c)})</th>`).join("")}<th class="l">Blattklasse</th></tr></thead><tbody>`;
+      v.jeBaum.forEach((pb, t) => {
+        const kb = Wald.klasseAus(pb);
+        const lupe = z.lupeBaeume.includes(t) ? " <span class=\"marke hf\">Lupe</span>" : "";
+        detail += `<tr><td class="l">Baum ${t + 1}${lupe}</td>${pb.map((a, c) => `<td${c === kb.klasse ? ' class="max"' : ""}>${zahl(a, 3)}</td>`).join("")}
+          <td class="l">${klasseHtml(d, kb.klasse)}${kb.gleichstand ? " (Gleichstand)" : ""}</td></tr>`;
+      });
+      detail += `<tr class="summe"><td class="l">Mittelwert (B = ${v.jeBaum.length})</td>${v.p.map((a, c) => `<td${c === v.klasse ? ' class="max"' : ""}>${zahl(a, 3)}</td>`).join("")}
+        <td class="l">${klasseHtml(d, v.klasse)}</td></tr></tbody></table></div>
+        <p class="hinweis">Höchster Wert je Zeile fett und unterstrichen. Die Waldvorhersage mittelt die Wahrscheinlichkeiten (wie <code>predict_proba</code>), sie zählt keine Stimmen.</p>`;
+    }
+    $("panel-vorhersage").innerHTML = `<div class="panel-kopf"><h2 id="h-vorhersage">3 · Vorhersage für die Testmenge</h2>
+      <span class="kennzahl test"><span class="titel">Testgenauigkeit (Testmenge, ganzer Wald):</span> <strong>${g.korrekt} / ${g.gesamt} = ${prozent(g.anteil)}</strong></span></div>
+      <div class="vorhersage-rahmen">
+        <div><div class="klein gedaempft">Testpunkt · Merkmalswerte · wahre → vorhergesagte Klasse</div>
+          <div class="scroll hoch"><div class="testpunkte" role="group" aria-label="Testpunkte">${liste}</div></div></div>
+        <div>${detail}</div>
+      </div>`;
+  }
+
+  /* ---------- Panel 4: OOB (F-7, AK-13 bis AK-15) ---------- */
+
+  function zeichneOob() {
+    const d = z.datensatz, o = z.oob, g = z.genauigkeit;
+    let html = `<div class="panel-kopf"><h2 id="h-oob">4 · Out-of-Bag-Auswertung</h2></div>
+      <div class="kennzahlen">
+        <div class="kennzahl oobk"><div class="titel">OOB-Genauigkeit (Trainingsmenge)</div>
+          <div class="gross">${o.genauigkeit === null ? "–" : prozent(o.genauigkeit)}</div>
+          <div class="klein">${o.anzahlKorrekt} von ${o.anzahlBewertet} bewerteten Punkten korrekt<br>
+          <strong>${o.anzahlOhneStimme} Punkt${o.anzahlOhneStimme === 1 ? "" : "e"} ohne OOB-Stimme</strong> (ausgeschlossen)</div></div>
+        <div class="kennzahl test"><div class="titel">Testgenauigkeit (Testmenge)</div>
+          <div class="gross">${prozent(g.anteil)}</div>
+          <div class="klein">${g.korrekt} von ${g.gesamt} Testpunkten korrekt<br>ganzer Wald, unbekannte Daten</div></div>
+      </div>
+      <p class="hinweis">OOB: Jeder Trainingspunkt wird nur von den Bäumen vorhergesagt, deren Stichprobe ihn nicht enthält.
+      <span class="std">scikit-learn rechnet Punkte ohne OOB-Baum mit einem Nullvektor ein (also als erste Klasse) und warnt; hier werden sie ausgeschlossen (A-3).</span></p>
+      <div class="scroll hoch"><table><thead><tr><th class="l">Punkt</th><th class="l">Klasse</th><th>OOB-Bäume</th><th class="l">OOB-Vorhersage</th><th>p</th><th class="l">Ergebnis</th></tr></thead><tbody>`;
+    for (const e of o.jePunkt) {
+      const ohne = e.korrekt === null;
+      html += `<tr${ohne ? ' class="oob"' : ""}><td class="l">#${e.zeile + 1}</td><td class="l">${klasseHtml(d, d.y[e.zeile])}</td><td>${e.anzahlOobBaeume} von ${z.wald.baeume.length}</td>`
+        + (ohne
+          ? `<td class="l" colspan="3"><span class="marke ohne">ohne OOB-Stimme</span> in jeder Stichprobe enthalten</td>`
+          : `<td class="l">${klasseHtml(d, e.klasse)}${e.gleichstand ? " (Gleichstand)" : ""}</td><td>${zahl(e.p[e.klasse], 3)}</td><td class="l"><span class="${e.korrekt ? "ok" : "falsch"}">${e.korrekt ? "✓ korrekt" : "✗ falsch"}</span></td>`)
+        + "</tr>";
+    }
+    html += "</tbody></table></div>";
+    $("panel-oob").innerHTML = html;
+  }
+
+  /* ---------- Panel 5: Wurzel-Histogramm (F-8, AK-16, AK-17) ---------- */
+
+  function histogramm(seite, titel, B, maxWert) {
+    const d = z.datensatz;
+    let html = `<div><h3>${titel}</h3><div class="balken-liste" role="table" aria-label="${esc(titel.replace(/<[^>]+>/g, ""))}">`;
+    const zeile = (name, n) => `<span role="cell">${name}</span><span class="balken-spur" role="cell"><span class="balken" style="width:${(100 * n / maxWert).toFixed(1)}%;display:block"></span></span><span role="cell"><strong>${n}</strong> / ${B}</span>`;
+    d.merkmale.forEach((m, j) => { html += zeile(esc(m), seite.zaehlung[j]); });
+    if (seite.keinSplit > 0) html += zeile("<em>kein Split (Wurzel ist Blatt)</em>", seite.keinSplit);
+    return html + "</div></div>";
+  }
+
+  function zeichneHistogramm() {
+    const v = z.wurzelVergleich, B = z.einstellungen.anzahlBaeume, p = z.datensatz.merkmale.length;
+    const maxWert = Math.max(1, ...v.links.zaehlung, ...v.rechts.zaehlung, v.links.keinSplit, v.rechts.keinSplit);
+    const mfR = v.rechts.maxFeatures;
+    const kR = Baum.kandidatenzahl(mfR, p);
+    const hinweis = z.einstellungen.maxFeatures === "alle"
+      ? `Die aktuelle Einstellung ist „alle“ (Bagging); verglichen wird deshalb mit „sqrt“.`
+      : `Rechts steht der aktuelle Wald.`;
+    $("panel-histogramm").innerHTML = `<div class="panel-kopf"><h2 id="h-histogramm">5 · Wurzel-Histogramm: Dekorrelation</h2></div>
+      <p class="klein">Wie oft ist jedes Merkmal Wurzelsplit? Beide Wälder verwenden für jeden Baum <strong>dieselbe Bootstrap-Stichprobe</strong> und unterscheiden sich nur in <code>max_features</code>. ${hinweis}</p>
+      <div class="histogramme">
+        ${histogramm(v.links, `Bagging (<code>max_features</code> = alle, ${p} von ${p})`, B, maxWert)}
+        ${histogramm(v.rechts, `Random Forest (<code>max_features</code> = ${esc(maxFeaturesText(mfR))}, ${kR} von ${p})`, B, maxWert)}
+      </div>
+      <p class="hinweis">Gleiche Achsenskala in beiden Diagrammen. Ohne Merkmalszufall landet fast immer dasselbe dominante Merkmal an der Wurzel.</p>`;
+  }
+
+  /* ---------- Dialoge ---------- */
+
+  function oeffne(dialog) {
+    const vorher = document.activeElement;
+    dialog.addEventListener("close", () => { if (vorher && vorher.focus) vorher.focus(); }, { once: true });
+    dialog.showModal();
+  }
+
+  function zeigeImportErgebnis() {
+    if (z.importFehler) {
+      const f = z.importFehler;
+      $("fehler-inhalt").innerHTML = `<p>Die Datei <strong>${esc(f.datei)}</strong> entspricht nicht dem CSV-Standardformat.
+        ${f.fehlerGesamt > f.fehler.length ? `Gefunden: ${f.fehlerGesamt} Verstöße, angezeigt die ersten ${f.fehler.length}.` : `Gefunden: ${f.fehlerGesamt} Verstoß${f.fehlerGesamt === 1 ? "" : "e"}.`}</p>
+        <ol class="fehlerliste">${f.fehler.map(e => `<li>${esc(e.text)}</li>`).join("")}</ol>`;
+      oeffne($("fehler-dialog"));
+    } else if (z.importWarnung) {
+      $("warn-inhalt").innerHTML = `<ul>${z.importWarnung.warnungen.map(w => `<li>${esc(w.text)}</li>`).join("")}</ul>`;
+      oeffne($("warn-dialog"));
+    }
+  }
+
+  /* ---------- Ereignisse ---------- */
+
+  function ganzzahlAus(el) {
+    const s = el.value.trim();
+    return /^\d+$/.test(s) ? Number(s) : NaN;
+  }
+
+  function binde() {
+    $("datenquelle").addEventListener("change", e => {
+      if (e.target.value === "csv") return;
+      ausfuehren({ typ: "datenquelle", quelle: e.target.value }, true);
+    });
+    $("csv-knopf").addEventListener("click", () => $("csv-datei").click());
+    $("csv-datei").addEventListener("change", e => {
+      const datei = e.target.files[0];
+      e.target.value = "";
+      if (!datei) return;
+      const leser = new FileReader();
+      leser.onload = () => {
+        const name = datei.name.replace(/\.csv$/i, "");
+        const ergebnis = Csv.lese(String(leser.result), name);
+        ausfuehren({ typ: "importGeprueft", ergebnis, datei: datei.name }, ergebnis.ok && ergebnis.warnungen.length === 0, zeigeImportErgebnis);
+      };
+      leser.onerror = () => {
+        ausfuehren({ typ: "importGeprueft", datei: datei.name, ergebnis: { ok: false, fehler: [{ text: "Die Datei konnte nicht gelesen werden." }], fehlerGesamt: 1, warnungen: [] } }, false, zeigeImportErgebnis);
+      };
+      leser.readAsText(datei, "utf-8");
+    });
+
+    $("testanteil").addEventListener("change", e => {
+      const v = ganzzahlAus(e.target);
+      if (v >= 10 && v <= 50) ausfuehren({ typ: "aufteilung", testanteil: v / 100 }, true);
+      else { $("status").textContent = "Testanteil: ganze Zahl von 10 bis 50 %"; zeichneSteuerung(); }
+    });
+    $("aufteilungs-seed").addEventListener("change", e => {
+      const v = ganzzahlAus(e.target);
+      if (v >= 0 && v <= 0xFFFFFFFF) ausfuehren({ typ: "aufteilung", aufteilungsSeed: v }, true);
+      else { $("status").textContent = "Seed: ganze Zahl von 0 bis 4 294 967 295"; zeichneSteuerung(); }
+    });
+    $("anzahl-baeume").addEventListener("change", e => ausfuehren({ typ: "einstellungen", werte: { anzahlBaeume: Number(e.target.value) } }, true));
+    $("max-features").addEventListener("change", e => {
+      const v = e.target.value;
+      if (v === "zahl") {
+        const p = z.datensatz.merkmale.length;
+        const k = Baum.kandidatenzahl(z.einstellungen.maxFeatures, p);
+        ausfuehren({ typ: "einstellungen", werte: { maxFeatures: Math.min(k, p) } }, true, () => $("max-features-zahl").focus());
+      } else ausfuehren({ typ: "einstellungen", werte: { maxFeatures: v } }, true);
+    });
+    $("max-features-zahl").addEventListener("change", e => {
+      const v = ganzzahlAus(e.target), p = z.datensatz.merkmale.length;
+      if (v >= 1 && v <= p) ausfuehren({ typ: "einstellungen", werte: { maxFeatures: v } }, true);
+      else { $("status").textContent = `max_features: ganze Zahl von 1 bis ${p}`; zeichneSteuerung(); }
+    });
+    $("kriterium").addEventListener("change", e => ausfuehren({ typ: "einstellungen", werte: { kriterium: e.target.value } }, true));
+    $("max-tiefe").addEventListener("change", e => ausfuehren({ typ: "einstellungen", werte: { maxTiefe: Number(e.target.value) } }, true));
+    $("wald-seed").addEventListener("change", e => {
+      const v = ganzzahlAus(e.target);
+      if (v >= 0 && v <= 0xFFFFFFFF) ausfuehren({ typ: "waldSeed", seed: v }, true);
+      else { $("status").textContent = "Seed: ganze Zahl von 0 bis 4 294 967 295"; zeichneSteuerung(); }
+    });
+    $("neu-ziehen").addEventListener("click", () => ausfuehren({ typ: "neuZiehen" }, true));
+
+    // Panels: Ereignisdelegation, weil die Inhalte neu gezeichnet werden
+    $("panel-stichprobe").addEventListener("change", e => {
+      if (e.target.id === "lupe-stichprobe") ausfuehren({ typ: "lupeStichprobe", baum: Number(e.target.value) });
+    });
+    $("panel-baeume").addEventListener("change", e => {
+      if (!e.target.id.startsWith("lupe-baum-")) return;
+      const gewaehlt = [];
+      for (let s = 0; s < 4; s++) {
+        const v = $(`lupe-baum-${s}`).value;
+        if (v !== "" && !gewaehlt.includes(Number(v))) gewaehlt.push(Number(v));
+      }
+      ausfuehren({ typ: "lupeBaeume", baeume: gewaehlt });
+    });
+    $("panel-baeume").addEventListener("click", e => {
+      const knopf = e.target.closest("[data-stichprobe]");
+      if (!knopf) return;
+      ausfuehren({ typ: "lupeStichprobe", baum: Number(knopf.dataset.stichprobe) });
+      $("panel-stichprobe").scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+    $("panel-vorhersage").addEventListener("click", e => {
+      const knopf = e.target.closest("[data-testpunkt]");
+      if (!knopf) return;
+      const i = Number(knopf.dataset.testpunkt);
+      ausfuehren({ typ: "testpunkt", zeile: z.testpunkt === i ? null : i });
+    });
+
+    // Dialoge
+    $("info-knopf").addEventListener("click", () => oeffne($("info-dialog")));
+    document.querySelectorAll("dialog [data-schliessen]").forEach(k => k.addEventListener("click", () => k.closest("dialog").close()));
+    document.querySelectorAll("dialog").forEach(dl => dl.addEventListener("click", e => { if (e.target === dl) dl.close(); }));
+    $("fehler-dialog").addEventListener("close", () => { if (z.importFehler) ausfuehren({ typ: "importFehlerSchliessen" }); });
+    let bestaetigt = false;
+    $("warn-uebernehmen").addEventListener("click", () => { bestaetigt = true; $("warn-dialog").close(); });
+    $("warn-abbrechen").addEventListener("click", () => $("warn-dialog").close());
+    // Schließen per Esc gilt als Abbrechen
+    $("warn-dialog").addEventListener("close", () => {
+      if (!z.importWarnung) return;
+      ausfuehren({ typ: bestaetigt ? "importBestaetigt" : "importAbgebrochen" }, bestaetigt);
+      bestaetigt = false;
+    });
+  }
+
+  function starte() {
+    $("quelle").textContent = `${DatenIris.QUELLE}. · Didaktische App nach scikit-learn 1.9.1 als Verweis (RandomForestClassifier); keine bitgenaue Übereinstimmung.`;
+    $("info-quelle").textContent = `${DatenIris.QUELLE}. Die eingebauten Daten folgen der korrigierten Fassung, die auch scikit-learn ausliefert (Zeilen 35 und 38 nach Fisher 1936 berichtigt). Die Iris-Auswahl enthält die 25 Punkte der früheren Bagging-Demo.`;
+    z = Zustand.start();
+    binde();
+    zeichne();
+  }
+
+  return { starte, merkmalKurz, klasseKurz };
+})();
+
+if (typeof document !== "undefined") {
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", Oberflaeche.starte);
+  else Oberflaeche.starte();
+}
+</script>
+</body>
+</html>
